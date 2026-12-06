@@ -43,6 +43,17 @@ textarea{min-height:96px;resize:vertical}
 .newt{color:#16A34A}
 .sfw{margin-left:6px;min-height:30px;padding:0 10px;border:1px solid rgba(255,255,255,.8);border-radius:999px;background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .sfw.on{background:#fff;color:#111}
+.ach{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 0}
+.ab{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#ddd);border-radius:99px;padding:3px 10px;font-size:.82rem;background:var(--card,#fff)}
+.ab i{font-style:normal}
+.sow{display:flex;align-items:center;gap:12px;border:2px solid #c9a227;border-radius:14px;padding:10px 12px;margin:12px 0 0;text-decoration:none;color:inherit;background:var(--card,#fff)}
+.sow small{display:block;opacity:.75}
+.chal{border:1px solid var(--line,#ddd);border-radius:14px;padding:12px;margin:8px 0;background:var(--card,#fff)}
+.pbar{height:10px;border-radius:99px;background:rgba(128,128,128,.25);overflow:hidden;margin:8px 0}
+.pbar b{display:block;height:100%;background:#2e9e5b;border-radius:99px}
+.cchips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.cchips button{white-space:nowrap;min-height:40px;border-radius:99px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit;padding:0 14px;font:inherit;cursor:pointer}
+.cchips button.on{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
 .strow{display:flex;gap:12px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
 .strow[hidden]{display:none}
 .strow::-webkit-scrollbar{display:none}
@@ -313,8 +324,8 @@ services:["Plomberie","Électricité","Climatisation et froid","Coiffure à domi
 };
 var COMMUNES=["Bandalungwa","Barumbu","Bumbu","Gombe","Kalamu","Kasa-Vubu","Kimbanseke","Kintambo","Kisenso","Lemba","Limete","Lingwala","Makala","Maluku","Masina","Matete","Mont-Ngafula","Ndjili","Ngaba","Ngaliema","Ngiri-Ngiri","Nsele","Selembao"];
 var VILLES=["Lubumbashi","Goma","Bukavu","Kisangani","Mbuji-Mayi","Kolwezi","Matadi","Kananga","Butembo","Uvira"];
-var PAY=[["orange","Orange Money"],["mpesa","M-Pesa"],["airtel","Airtel Money"],["wanasci","Wanasci Pay"],["afrimoney","Afrimoney"],["livraison","Paiement à la livraison"],["main","En main propre"]];
-var MOBILE=["orange","mpesa","airtel","afrimoney","wanasci"];
+var PAY=[["orange","Orange Money"],["mpesa","M-Pesa"],["airtel","Airtel Money"],["afrimoney","Afrimoney"],["livraison","Paiement à la livraison"],["main","En main propre"]];
+var MOBILE=["orange","mpesa","airtel","afrimoney"];
 function payMap(v){var m={};String(v||"").split(",").forEach(function(x){if(!x)return;var i=x.indexOf(":"),k=i>0?x.slice(0,i):x,n=i>0?x.slice(i+1):"";m[k]=n;});return m;}
 function payList(v){var m=payMap(v);return PAY.filter(function(p){return p[0] in m;}).map(function(p){return p[1]+(m[p[0]]?" : "+m[p[0]]:"");});}
 function payHtml(v){
@@ -322,7 +333,6 @@ function payHtml(v){
   PAY.forEach(function(p){
     if(!(p[0] in m))return;
     var n=m[p[0]];
-    if(p[0]==="wanasci"){rows.push('<div class="payl"><span>Wanasci Pay : <b>paiement en ligne</b></span></div>');return;}
     rows.push(n?'<div class="payl"><span>'+esc(p[1])+' : <b>'+esc(n)+'</b></span><button class="cp" type="button" data-copy="'+esc(n)+'" data-pay="'+p[0]+'">Copier</button></div>':'<div class="payl"><span>'+esc(p[1])+'</span></div>');
   });
   return rows.length?'<div class="meta"><b>Paiement accepté :</b></div>'+rows.join("")+'<div class="meta">Vérifie le nom du titulaire avant d\'envoyer de l\'argent.</div>':"";
@@ -371,6 +381,26 @@ function avHtml(x,px){x=x||{};px=px||40;var st='width:'+px+'px;height:'+px+'px;f
 function sellerHtml(s){s=s||{};var n=esc(s.name||"")+badgeHtml(s);return [n,s.city?esc(s.city):""].filter(Boolean).join(" · ");}
 function vOk(v,u){return !!v&&(!u||new Date(u).getTime()>Date.now());}
 function isSvc(c){return c==="services"||c==="transport";}
+function weekStart(){var n=new Date(),d=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate())),g=(d.getUTCDay()+6)%7;return d.getTime()-g*864e5;}
+var TOPCITY="",SOWID="";
+function achieve(o){
+  var n=o.products||0,f=o.followers||0,lk=o.likes||0;
+  return [
+    {k:"p1",ic:"🌱",t:"Premier produit",d:"A publié son premier produit",ok:n>=1},
+    {k:"p5",ic:"📦",t:"5 produits",d:"5 produits en vente",ok:n>=5},
+    {k:"p10",ic:"🏬",t:"10 produits",d:"10 produits en vente",ok:n>=10},
+    {k:"f10",ic:"👥",t:"10 abonnés",d:"10 personnes suivent la boutique",ok:f>=10},
+    {k:"f100",ic:"🌟",t:"100 abonnés",d:"100 personnes suivent la boutique",ok:f>=100},
+    {k:"l25",ic:"❤️",t:"25 cœurs",d:"25 cœurs reçus sur les produits",ok:lk>=25},
+    {k:"vf",ic:"✔",t:"Vérifié",d:"Vendeur vérifié par Ma boutique",ok:!!o.verified}
+  ];
+}
+function achHtml(o,mine){
+  var a=achieve(o),got=a.filter(function(x){return x.ok;}),next=a.filter(function(x){return !x.ok&&x.k!=="vf";})[0];
+  var h='<div class="ach">'+got.map(function(x){return '<span class="ab" title="'+esc(x.d)+'"><i>'+x.ic+'</i>'+esc(x.t)+'</span>';}).join("")+(mine&&!got.length?'<span class="note">Publie ton premier produit pour gagner ton premier badge.</span>':'')+'</div>';
+  if(mine&&next)h+='<p class="note" style="margin:6px 0 0">Prochain badge : '+next.ic+' '+esc(next.t)+'</p>';
+  return got.length||mine?h:"";
+}
 function isFeat(p){return !!(p&&p.featured_until&&new Date(p.featured_until).getTime()>Date.now());}
 function friendly(e){
   var m=(e&&e.message)||"";
@@ -381,6 +411,8 @@ function friendly(e){
   if(/rate limit|too many|security purposes/i.test(m))return "Trop d'essais. Attends quelques minutes puis réessaie.";
   if(/valid email|invalid.*email|email.*invalid/i.test(m))return "Cette adresse e-mail n'est pas valide.";
   if(/payments_off/i.test(m))return "Les paiements ne sont pas activés.";
+  if(/challenge_incomplete/i.test(m))return "Le défi n'est pas encore terminé : publie 3 produits cette semaine.";
+  if(/challenge_claimed/i.test(m))return "Tu as déjà reçu la récompense de cette semaine.";
   if(/bad_transition|bad_status/i.test(m))return "Cette action n'est plus possible pour cette commande.";
   if(/product_unavailable/i.test(m))return "Ce produit n'est plus disponible.";
   return m||"Une erreur est survenue. Réessaie.";
@@ -474,7 +506,7 @@ var Remote={
     var pd=await http("GET",BASE+"/rest/v1/products?select=id,seller_id,title,price,currency,category,status,photos,created_at,featured_until&order=created_at.desc&limit=500");
     var rv=[];try{rv=await http("GET",BASE+"/rest/v1/revenues?select=*&order=paid_at.desc,created_at.desc&limit=500");}catch(e){rv=null;}
     var rp=[];try{rp=await http("GET",BASE+"/rest/v1/reports?select=*,products(title),profiles(name)&order=created_at.desc&limit=200");}catch(e){rp=null;}
-    var bq=[];try{bq=await http("GET",BASE+"/rest/v1/boost_requests?select=*,profiles(name,payments,created_at)&order=created_at.desc&limit=100");}catch(e){bq=null;}
+    var bq=[];try{bq=await http("GET",BASE+"/rest/v1/boost_requests?select=*,profiles(name)&order=created_at.desc&limit=100");}catch(e){bq=null;}
     return{stats:st||{},profiles:(pr||[]).map(function(x){x.vuntil=x.verified_until||null;x.verified=vOk(x.verified,x.verified_until);return x;}),products:pd||[],revenues:rv,reports:rp,boosts:bq};
   },
   async stories(){
@@ -493,12 +525,7 @@ var Remote={
   async revAdd(r){var rows=await http("POST",BASE+"/rest/v1/revenues",r,{Prefer:"return=representation"});return rows&&rows[0];},
   async revDel(id){await http("DELETE",BASE+"/rest/v1/revenues?id=eq."+encodeURIComponent(id));},
   async boostRequest(kind,note){await http("POST",BASE+"/rest/v1/boost_requests",{kind:kind,note:note||""});},
-  async badgeInfo(){var pr=cur.profile||{};var cs=await http("GET",BASE+"/rest/v1/products?select=id&seller_id=eq."+encodeURIComponent(cur.id)+"&status=eq.active&limit=10");return{since:pr.created_at||null,products:(cs||[]).length};},
-  async badgeRequest(note){await http("POST",BASE+"/rest/v1/rpc/badge_request",{p_note:note||""});},
-  async badgeApprove(id){await http("POST",BASE+"/rest/v1/rpc/admin_approve_badge",{p_request:String(id)});},
-  async badgeActivate(id,ref,payer){await http("POST",BASE+"/rest/v1/rpc/badge_activate",{p_request:String(id),p_wp_ref:String(ref),p_payer:String(payer)});},
-  async founderPay(){var r=await http("GET",BASE+"/rest/v1/profiles?select=payments&founder=eq.true&limit=1");return r&&r[0]?(r[0].payments||""):"";},
-  async myBoosts(){return http("GET",BASE+"/rest/v1/boost_requests?select=id,kind,status,created_at,approved_at&seller_id=eq."+encodeURIComponent(cur.id)+"&order=created_at.desc&limit=10");},
+  async myBoosts(){return http("GET",BASE+"/rest/v1/boost_requests?select=id,kind,status,created_at&seller_id=eq."+encodeURIComponent(cur.id)+"&order=created_at.desc&limit=10");},
   async boostSet(id,st){await http("PATCH",BASE+"/rest/v1/boost_requests?id=eq."+encodeURIComponent(id),{status:st});},
   async sendMsg(sid,body,pid){return http("POST",BASE+"/rest/v1/rpc/send_message",{p_seller:sid,p_body:body,p_product:pid||null});},
   async replyMsg(cid,body){await http("POST",BASE+"/rest/v1/rpc/reply_message",{p_conv:cid,p_body:body});},
@@ -514,6 +541,12 @@ var Remote={
   async reportDel(id){await http("DELETE",BASE+"/rest/v1/reports?id=eq."+encodeURIComponent(id));},
   async adminClearAvatar(uid){await http("POST",BASE+"/rest/v1/rpc/admin_clear_avatar",{p_user:uid});},
   async payMode(){try{var r=await http("POST",BASE+"/rest/v1/rpc/get_pay_mode",{});return r==="test"?"test":"off";}catch(e){return "off";}},
+  async sellerOfWeek(){try{var r=await http("POST",BASE+"/rest/v1/rpc/get_seller_of_week",{});if(r&&r.id){r.verified=vOk(r.verified,r.verified_until);return r;}return null;}catch(e){return null;}},
+  async setSellerOfWeek(id){await http("POST",BASE+"/rest/v1/rpc/admin_set_seller_of_week",{p_user:id||null});},
+  async challenge(){return await http("POST",BASE+"/rest/v1/rpc/weekly_challenge_status",{});},
+  async claimChallenge(){return await http("POST",BASE+"/rest/v1/rpc/claim_weekly_challenge",{});},
+  async topCities(){try{var r=await http("POST",BASE+"/rest/v1/rpc/top_cities",{});return Array.isArray(r)?r:[];}catch(e){return [];}},
+  async topSellersCity(c){var r=await http("POST",BASE+"/rest/v1/rpc/top_sellers_city",{p_city:c});return Array.isArray(r)?r.map(function(x){x.verified=vOk(x.verified,x.verified_until);return x;}):r;},
   async setPayMode(m){await http("POST",BASE+"/rest/v1/rpc/admin_set_pay_mode",{p_mode:m==="test"?"test":"off"});},
   async placeOrder(pid,q){return await http("POST",BASE+"/rest/v1/rpc/place_order",{p_product:pid,p_qty:q||1});},
   async payOrder(id){await http("POST",BASE+"/rest/v1/rpc/pay_order",{p_order:id});},
@@ -648,7 +681,7 @@ var Demo={
     var d=dload();
     return{
       stats:dstats(d),
-      boosts:(d.boosts||[]).map(function(b){var u=d.users.filter(function(x){return x.id===b.seller_id;})[0];return Object.assign({},b,{profiles:u?{name:u.profile.name,payments:u.profile.payments||"",created_at:u.created||null}:null});}).sort(function(a,b){return a.created_at<b.created_at?1:-1;}),
+      boosts:(d.boosts||[]).map(function(b){var u=d.users.filter(function(x){return x.id===b.seller_id;})[0];return Object.assign({},b,{profiles:u?{name:u.profile.name}:null});}).sort(function(a,b){return a.created_at<b.created_at?1:-1;}),
       reports:(d.reports||[]).map(function(r){var p=d.products.filter(function(x){return x.id===r.product_id;})[0],u=d.users.filter(function(x){return x.id===r.seller_id;})[0];return Object.assign({},r,{products:p?{title:p.title}:null,profiles:u?{name:u.profile.name}:null});}).sort(function(a,b){return a.created_at<b.created_at?1:-1;}),
       revenues:(d.revenues||[]).slice().sort(function(a,b){return a.paid_at<b.paid_at?1:-1;}),
       profiles:d.users.map(function(u){var o=Object.assign({id:u.id,created_at:u.created||new Date().toISOString()},u.profile);o.vuntil=o.verified_until||null;o.verified=vOk(o.verified,o.verified_until);return o;}),
@@ -696,19 +729,6 @@ var Demo={
   async revDel(id){var d=dload();d.revenues=(d.revenues||[]).filter(function(x){return x.id!==id;});dsave(d);},
   async boostRequest(kind,note){var d=dload();d.boosts=d.boosts||[];if(d.boosts.some(function(b){return b.seller_id===cur.id&&b.kind===kind&&b.status==="open";}))throw new Error("duplicate key value: tu as déjà une demande en attente.");d.boosts.push({id:"bq"+Date.now(),seller_id:cur.id,kind:kind,note:(note||"").slice(0,200),status:"open",created_at:new Date().toISOString()});dsave(d);},
   async myBoosts(){var d=dload();return (d.boosts||[]).filter(function(b){return b.seller_id===cur.id;}).sort(function(a,b){return a.created_at<b.created_at?1:-1;});},
-  async badgeInfo(){var d=dload(),u=d.users.filter(function(x){return x.id===cur.id;})[0];return{since:u&&u.created||null,products:d.products.filter(function(p){return p.seller_id===cur.id&&p.status==="active";}).length};},
-  async badgeRequest(note){var d=dload(),u=d.users.filter(function(x){return x.id===cur.id;})[0];d.boosts=d.boosts||[];
-    if(!u||!u.created||new Date(u.created).getTime()>Date.now()-14*864e5)throw new Error("Ton compte doit avoir au moins 14 jours.");
-    if(d.products.filter(function(p){return p.seller_id===cur.id&&p.status==="active";}).length<3)throw new Error("Il faut au moins 3 produits publiés.");
-    if((d.reports||[]).some(function(r){return r.seller_id===cur.id&&r.status!=="done";}))throw new Error("Un signalement est en cours sur ton compte.");
-    if(d.boosts.some(function(b){return b.seller_id===cur.id&&b.kind==="badge"&&b.status==="open";}))throw new Error("duplicate key value: tu as déjà une demande en attente.");
-    d.boosts.push({id:"bq"+Date.now(),seller_id:cur.id,kind:"badge",note:(note||"").slice(0,200),status:"open",created_at:new Date().toISOString(),approved_at:null});dsave(d);},
-  async badgeApprove(id){var d=dload();(d.boosts||[]).forEach(function(b){if(b.id===id&&b.kind==="badge"&&b.status==="open")b.approved_at=new Date().toISOString();});dsave(d);},
-  async badgeActivate(id,ref,payer){var d=dload(),b=(d.boosts||[]).filter(function(x){return x.id===id&&x.seller_id===cur.id&&x.kind==="badge"&&x.status==="open"&&x.approved_at;})[0];
-    if(!b)throw new Error("Demande non approuvée ou déjà traitée.");
-    if((d.boosts||[]).some(function(x){return x.wp_ref===ref;}))throw new Error("Ce paiement a déjà servi.");
-    b.status="done";b.wp_ref=ref;b.paid_at=new Date().toISOString();dsave(d);await Demo.adminVerifyDays(cur.id,30);},
-  async founderPay(){var d=dload(),u=d.users.filter(function(x){return x.profile&&x.profile.founder;})[0];return u?(u.profile.payments||""):"";},
   async boostSet(id,st){var d=dload();(d.boosts||[]).forEach(function(b){if(b.id===id)b.status=st;});dsave(d);},
   async sendMsg(sid,body,pid){var d=dload();body=(body||"").trim();if(!cur)throw new Error("Connecte-toi pour écrire.");if(sid===cur.id)throw new Error("Tu ne peux pas t'écrire à toi-même.");if(!body||body.length>500)throw new Error("Message de 1 à 500 caractères.");d.convs=d.convs||[];d.msgs=d.msgs||[];var c=d.convs.filter(function(x){return x.buyer_id===cur.id&&x.seller_id===sid;})[0];if(!c){c={id:"c"+Date.now()+Math.floor(Math.random()*1e4),buyer_id:cur.id,seller_id:sid,last_text:"",last_at:"",buyer_unread:0,seller_unread:0};d.convs.push(c);}d.msgs.push({id:"m"+Date.now()+Math.floor(Math.random()*1e4),conversation_id:c.id,sender_id:cur.id,body:body,product_id:pid||null,created_at:new Date().toISOString()});c.last_text=body.slice(0,80);c.last_at=new Date().toISOString();c.seller_unread++;dsave(d);return c.id;},
   async replyMsg(cid,body){var d=dload();body=(body||"").trim();var c=(d.convs||[]).filter(function(x){return x.id===cid&&(x.buyer_id===cur.id||x.seller_id===cur.id);})[0];if(!c)throw new Error("Conversation introuvable.");if(!body||body.length>500)throw new Error("Message de 1 à 500 caractères.");d.msgs.push({id:"m"+Date.now()+Math.floor(Math.random()*1e4),conversation_id:cid,sender_id:cur.id,body:body,product_id:null,created_at:new Date().toISOString()});c.last_text=body.slice(0,80);c.last_at=new Date().toISOString();if(cur.id===c.buyer_id)c.seller_unread++;else c.buyer_unread++;dsave(d);},
@@ -724,6 +744,12 @@ var Demo={
   async reportDel(id){var d=dload();d.reports=(d.reports||[]).filter(function(r){return r.id!==id;});dsave(d);},
   async adminClearAvatar(uid){var d=dload(),u=d.users.filter(function(x){return x.id===uid;})[0];if(u){u.profile.avatar="";dsave(d);}},
   async payMode(){var d=dload();return d.settings&&d.settings.pay_mode==="test"?"test":"off";},
+  async sellerOfWeek(){var d=dload(),id=d.settings&&d.settings.sow,u=id&&d.users.filter(function(x){return x.id===id;})[0];if(!u)return null;var pr=u.profile||{};return{id:u.id,name:pr.name||"",city:pr.city||"",verified:vOk(pr.verified,pr.verified_until),founder:!!pr.founder,avatar:pr.avatar||"",followers:pr.followers||0};},
+  async setSellerOfWeek(id){var d=dload();d.settings=d.settings||{};if(id)d.settings.sow=id;else delete d.settings.sow;dsave(d);},
+  async challenge(){var d=dload(),w=weekStart(),n=d.products.filter(function(p){return p.seller_id===cur.id&&p.status==="active"&&new Date(p.created_at).getTime()>=w;}).length;var cl=(d.settings&&d.settings.claims)||{};return{count:n,goal:3,claimed:!!cl[cur.id+"|"+w],ends:new Date(w+7*864e5).toISOString()};},
+  async claimChallenge(){var d=dload(),st=await API.challenge();if(st.claimed)throw new Error("challenge_claimed");if(st.count<3)throw new Error("challenge_incomplete");var w=weekStart();d.settings=d.settings||{};d.settings.claims=d.settings.claims||{};d.settings.claims[cur.id+"|"+w]=1;var mine=d.products.filter(function(p){return p.seller_id===cur.id&&p.status==="active";}).sort(function(a,b){return a.created_at<b.created_at?1:-1;})[0];if(mine){var b=mine.featured_until&&new Date(mine.featured_until).getTime()>Date.now()?new Date(mine.featured_until).getTime():Date.now();mine.featured_until=new Date(b+3*864e5).toISOString();}dsave(d);return{ok:true};},
+  async topCities(){var l=await API.topSellers();var m={};dload().users.forEach(function(u){var c=((u.profile||{}).city||"").trim();if(c&&dload().products.some(function(p){return p.seller_id===u.id&&p.status==="active";})){var k=c.toLowerCase();m[k]=m[k]||{city:c,n:0};m[k].n++;}});return Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return b.n-a.n;}).slice(0,8);},
+  async topSellersCity(c){var l=await API.topSellers();var k=String(c||"").trim().toLowerCase();return l.filter(function(x){return String(x.city||"").trim().toLowerCase()===k;});},
   async setPayMode(m){var d=dload();d.settings=d.settings||{};d.settings.pay_mode=m==="test"?"test":"off";dsave(d);},
   async placeOrder(pid,q){
     var d=dload();if(!cur)throw new Error("Connecte-toi.");
@@ -925,9 +951,10 @@ async function loadList(reset){
   S.loading=false;paintGrid();
 }
 function showHome(){
-  view.innerHTML='<form class="search" id="sf" role="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Que cherches-tu ?" aria-label="Rechercher un produit" value="'+esc(S.q)+'"><button class="go" type="submit">Chercher</button></form><div class="strow" id="strow" hidden></div><a class="disc" href="#/decouvrir">✨ Découvrir en glissant</a><div class="disc2"><a href="#/abonnements" id="nfl">★ Mes vendeurs'+(NFOL>0?'<span class="dot">'+(NFOL>99?'99+':NFOL)+'</span>':'')+'</a><a href="#/top">🏆 Top vendeurs</a></div><select id="cf" class="cf" aria-label="Filtrer par commune ou ville"><option value="">Toutes les communes et villes</option><option value="Kinshasa">Toute la ville de Kinshasa</option><optgroup label="Communes de Kinshasa">'+COMMUNES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup><optgroup label="Autres villes">'+VILLES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup></select><div class="chips" id="chips" role="group" aria-label="Catégories"></div><div class="chips" id="subs" role="group" aria-label="Sous-catégories" hidden></div><div style="text-align:center"><a class="link" href="#/categories">Voir toutes les catégories</a></div><div id="grid" class="grid" aria-live="polite"></div><div id="more"></div><footer>Wanasci Global<br>Les visites sont comptées de façon anonyme.</footer>';
+  view.innerHTML='<form class="search" id="sf" role="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Que cherches-tu ?" aria-label="Rechercher un produit" value="'+esc(S.q)+'"><button class="go" type="submit">Chercher</button></form><div class="strow" id="strow" hidden></div><div id="sowbox"></div><a class="disc" href="#/decouvrir">✨ Découvrir en glissant</a><div class="disc2"><a href="#/abonnements" id="nfl">★ Mes vendeurs'+(NFOL>0?'<span class="dot">'+(NFOL>99?'99+':NFOL)+'</span>':'')+'</a><a href="#/top">🏆 Top vendeurs</a></div><select id="cf" class="cf" aria-label="Filtrer par commune ou ville"><option value="">Toutes les communes et villes</option><option value="Kinshasa">Toute la ville de Kinshasa</option><optgroup label="Communes de Kinshasa">'+COMMUNES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup><optgroup label="Autres villes">'+VILLES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup></select><div class="chips" id="chips" role="group" aria-label="Catégories"></div><div class="chips" id="subs" role="group" aria-label="Sous-catégories" hidden></div><div style="text-align:center"><a class="link" href="#/categories">Voir toutes les catégories</a></div><div id="grid" class="grid" aria-live="polite"></div><div id="more"></div><footer>Wanasci Global<br>Les visites sont comptées de façon anonyme.</footer>';
   paintChips();
   loadStories();
+  (async function(){var x=null;try{x=await API.sellerOfWeek();}catch(e){}var b=$("sowbox");if(!b||!x)return;x.id=x.id;b.innerHTML='<a class="sow" href="#/vendeur/'+encodeURIComponent(x.id)+'">'+avHtml(x,44)+'<span><small>⭐ Vendeur de la semaine</small><b>'+esc(x.name||"Vendeur")+badgeHtml(x)+'</b>'+(x.city?'<small>'+esc(x.city)+'</small>':'')+'</span></a>';})();
   $("cf").value=S.city;
   $("cf").onchange=function(){S.city=$("cf").value;loadList(true);};
   $("sf").onsubmit=function(e){e.preventDefault();S.q=$("q").value.trim();loadList(true);};
@@ -1091,11 +1118,15 @@ async function showFollowing(rid){
 /* ---------- Vendeurs de la semaine ---------- */
 async function showTop(rid){
   var h='<button class="back" id="back">← Retour</button><h1 tabindex="-1" id="ptitle">🏆 Vendeurs de la semaine</h1><p class="note">Classement des 7 derniers jours : une vue = 1 point, un cœur = 3 points, un clic sur Commander = 5 points.</p>';
-  function wireBack(){$("back").onclick=function(){if(history.length>1)history.back();else location.hash="#/";};}
+  function wireBack(){$("back").onclick=function(){if(history.length>1)history.back();else location.hash="#/";};wireCh();}
   view.innerHTML=h+loading();wireBack();
-  var list=null;
-  try{list=await API.topSellers();}catch(e){}
+  var list=null,cities=[];
+  try{cities=await API.topCities();}catch(e){}
+  if(TOPCITY&&!cities.some(function(c){return String(c.city).toLowerCase()===TOPCITY.toLowerCase();}))TOPCITY="";
+  try{list=TOPCITY?await API.topSellersCity(TOPCITY):await API.topSellers();}catch(e){}
   if(rid!==routeId)return;
+  if(cities.length>1){h+='<div class="cchips" id="cch"><button data-tc="" class="'+(TOPCITY?'':'on')+'">Toutes les villes</button>'+cities.map(function(c){var on=TOPCITY&&String(c.city).toLowerCase()===TOPCITY.toLowerCase();return '<button data-tc="'+esc(c.city)+'" class="'+(on?'on':'')+'">'+esc(c.city)+'</button>';}).join("")+'</div>';}
+  function wireCh(){var c=$("cch");if(c)c.onclick=function(e){var b=e.target.closest("[data-tc]");if(!b)return;TOPCITY=b.getAttribute("data-tc")||"";showTop(routeId);};}
   if(!Array.isArray(list)){view.innerHTML=h+'<div class="empty"><p>Le classement arrive bientôt.</p></div>';wireBack();return;}
   if(!list.length){view.innerHTML=h+'<div class="empty"><p>Le classement se remplit dès que les produits sont vus et aimés.</p><p>Publie un produit et partage ta boutique pour être le premier !</p><a class="btn" href="#/nouveau">Vendre un produit</a></div>';wireBack();return;}
   var medals=["🥇","🥈","🥉"],mine=-1;
@@ -1244,6 +1275,7 @@ async function showSeller(id,rid){
   FCOUNT[id]=sel.followers||0;
   var h='<button class="back" id="back">← Retour</button>';
   h+='<div class="seller">'+avHtml(sel,64)+'<h1 tabindex="-1" id="ptitle" style="margin:6px 0 0">'+esc(sel.name||"Vendeur")+'</h1>'+vfLine(sel)+(sel.rcount?'<div class="meta" id="rtl">'+ratingTxt(sel)+'</div>':'<div class="meta" id="rtl"></div>')+(sel.city?'<div class="meta">'+esc(sel.city)+'</div>':'')+'<div class="meta"><span class="fcnt" data-fc="'+esc(id)+'">'+folTxt(sel.followers||0)+'</span></div>'+payHtml(sel.payments)+'</div>';
+  h+=achHtml({products:L.items.length,followers:sel.followers||0,likes:L.items.reduce(function(a,x){return a+(x.likes||0);},0),verified:sel.verified},false);
   h+='<div class="orow" style="margin-top:12px">'+(num?'<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent("Bonjour "+(sel.name||"")+", j'ai vu votre boutique sur Ma boutique.")+'">WhatsApp</a>':'')+(ownS?'':'<button class="btn alt fw'+(FOLLOWS[id]?' on':'')+'" data-fw="'+esc(id)+'" aria-pressed="'+(FOLLOWS[id]?'true':'false')+'">'+(FOLLOWS[id]?'✓ Abonné':'＋ Suivre')+'</button>')+'<button class="btn alt" id="shs">Partager</button></div>';
   if(!ownS)h+='<button class="btn alt" data-msg="'+esc(id)+'" style="max-width:260px">💬 Écrire à ce vendeur</button>';
   if(!ownS)h+='<div style="text-align:center"><button class="link" style="background:none;border:0;font:inherit;min-height:44px;cursor:pointer" data-rpk="seller" data-rpt="'+esc(id)+'">Signaler ce vendeur</button></div>';
@@ -1277,7 +1309,6 @@ async function showDetail(id,rid){
   var s=p.seller||{},own=!!(cur&&s.id===cur.id),ph=(p.photos||[]).map(safeUrl).filter(Boolean),num=waNum(s.whatsapp),nv=nvName(s.nuvalk),msg=orderMsg(p);
   FCOUNT[s.id]=s.followers||0;
   var payOk=false;if(cur&&p.status!=="sold"){payOk=await payAllowed();if(rid!==routeId)return;}
-  var wpId=wpMerchant(s.payments);
   var bar="",h='<button class="back" id="back">← Retour</button>';
   h+='<div class="gal" id="gal" tabindex="0" aria-label="Photos du produit">'+(ph.length?ph.map(function(u,i){return '<img src="'+u+'" alt="'+esc(p.title)+' – photo '+(i+1)+'"'+(i?' loading="lazy"':'')+'>';}).join(""):'<div class="none"></div>')+'</div>';
   if(ph.length>1)h+='<div class="gcount" id="gcount">1 / '+ph.length+'</div>';
@@ -1296,9 +1327,8 @@ async function showDetail(id,rid){
   LCOUNT[p.id]=p.likes||0;
   h+='<button class="btn alt lkbtn'+(LIKES[p.id]?' on':'')+'" id="lk" data-lk="'+esc(p.id)+'" aria-pressed="'+(LIKES[p.id]?'true':'false')+'"><span class="h">♥</span> J\'aime <span class="n">'+LCOUNT[p.id]+'</span></button>';
   if(p.seller&&p.seller.id&&!(cur&&p.seller.id===cur.id))h+='<button class="btn alt" data-msg="'+esc(p.seller.id)+'" data-mp="'+esc(p.id)+'">💬 Écrire au vendeur</button>';
-  if(wpId&&!own&&p.status!=="sold")h+='<button class="btn" id="wpbtn">💳 Payer avec Wanasci Pay</button><p class="note" id="wpnote">Paiement sécurisé dans Wanasci Pay (mode test : argent fictif).</p>';
   if(payOk)h+='<button class="btn" id="paybtn">💳 Payer (TEST : argent fictif)</button>';
-  else if(!own&&p.status!=="sold"&&!wpId)h+='<button class="btn alt" id="paysoon">💳 Payer en ligne (bientôt)</button>';
+  else if(!own&&p.status!=="sold")h+='<button class="btn alt" id="paysoon">💳 Payer en ligne (bientôt)</button>';
   if(videoOk(p.video))h+='<a class="btn alt" target="_blank" rel="noopener noreferrer" href="'+esc(videoOk(p.video))+'">▶ Voir la vidéo</a>';
   h+='<button class="btn alt" id="share">Partager ce produit</button>';
   h+='<div style="text-align:center"><button class="link" style="background:none;border:0;font:inherit;min-height:44px;cursor:pointer" data-rpk="product" data-rpt="'+esc(p.id)+'">Signaler ce produit</button></div>';
@@ -1312,7 +1342,6 @@ async function showDetail(id,rid){
   if(ph.length>1)gal.addEventListener("scroll",function(){var i=Math.round(gal.scrollLeft/gal.clientWidth);$("gcount").textContent=(i+1)+" / "+ph.length;});
   if($("wa"))$("wa").addEventListener("click",function(){track("order_wa",p.id);});
   $("lk").onclick=function(){toggleLike(p.id);};
-  if($("wpbtn"))$("wpbtn").onclick=function(){wpPay(p,s,wpId,this);};
   if($("paysoon"))$("paysoon").onclick=function(){toast("Le paiement en ligne arrive bientôt. Pour commander maintenant, utilise WhatsApp ou Nuvalk.");};
   if($("paybtn"))$("paybtn").onclick=async function(){
     var b=this;
@@ -1348,7 +1377,7 @@ function payField(val){
   var m=payMap(val);
   return '<div class="field"><label>Moyens de paiement acceptés</label><div class="pays">'+PAY.map(function(p){
     var on=p[0] in m,mob=MOBILE.indexOf(p[0])>=0;
-    return '<div class="payrow"><label class="pay"><input type="checkbox" name="pay" value="'+p[0]+'"'+(on?' checked':'')+'> '+esc(p[1])+'</label>'+(mob?'<input class="pnum" type="tel" inputmode="tel" maxlength="22" placeholder="'+(p[0]==="wanasci"?"Ton identifiant marchand Wanasci Pay":"Numéro "+esc(p[1]))+'" aria-label="'+(p[0]==="wanasci"?"Identifiant marchand Wanasci Pay":"Numéro "+esc(p[1]))+'" value="'+esc(m[p[0]]||"")+'"'+(on?'':' hidden')+'>':'')+'</div>';
+    return '<div class="payrow"><label class="pay"><input type="checkbox" name="pay" value="'+p[0]+'"'+(on?' checked':'')+'> '+esc(p[1])+'</label>'+(mob?'<input class="pnum" type="tel" inputmode="tel" maxlength="22" placeholder="Numéro '+esc(p[1])+'" aria-label="Numéro '+esc(p[1])+'" value="'+esc(m[p[0]]||"")+'"'+(on?'':' hidden')+'>':'')+'</div>';
   }).join("")+'</div><small>Écris le numéro qui reçoit l\'argent. Si tu laisses vide, tu donneras le numéro en discutant avec l\'acheteur.</small></div>';
 }
 function wirePay(){Array.prototype.forEach.call(view.querySelectorAll('input[name="pay"]'),function(i){i.onchange=function(){var n=i.closest(".payrow").querySelector(".pnum");if(n){n.hidden=!i.checked;if(i.checked)n.focus();}};});}
@@ -1439,6 +1468,20 @@ function showReset(){
     }
   };
 }
+async function paintChallenge(rid){
+  var box=$("chalbox");if(!box)return;
+  var st=null;try{st=await API.challenge();}catch(e){}
+  if(rid!==routeId||!$("chalbox"))return;
+  if(!st){box.innerHTML='<p class="note">Le défi n\'est pas disponible pour le moment.</p>';return;}
+  var n=Math.min(st.count,st.goal),pct=Math.round(100*n/st.goal);
+  var left=Math.max(0,Math.ceil((new Date(st.ends).getTime()-Date.now())/864e5));
+  var h='<div class="chal"><b>Publie '+st.goal+' produits cette semaine</b><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="'+st.goal+'" aria-valuenow="'+n+'"><b style="width:'+pct+'%"></b></div><div>'+n+' sur '+st.goal+' publiés</div>';
+  if(st.claimed)h+='<p class="note">✅ Récompense reçue cette semaine : ton dernier produit est « À la une » pendant 3 jours. Nouveau défi lundi.</p>';
+  else if(st.count>=st.goal)h+='<button class="btn" id="chclaim">🎁 Récupérer mes 3 jours « À la une »</button>';
+  else h+='<p class="note">Récompense : ton produit le plus récent passe 3 jours « À la une ». Il reste '+left+(left>1?' jours':' jour')+'.</p><a class="btn alt sm" href="#/nouveau">Publier un produit</a>';
+  box.innerHTML=h+'</div>';
+  var b=$("chclaim");if(b)b.onclick=async function(){this.disabled=true;try{await API.claimChallenge();S.loaded=false;toast("Bravo ! Ton produit est à la une pour 3 jours.");paintChallenge(routeId);}catch(ex){toast(friendly(ex));this.disabled=false;}};
+}
 async function paintPushBox(){
   var box=$("pushbox");if(!box)return;
   var st=await pushState();if(!box.isConnected)return;
@@ -1503,6 +1546,8 @@ async function showAccount(rid){
     return '<div class="mine"><a href="#/p/'+encodeURIComponent(p.id)+'">'+(im?'<img src="'+im+'" alt="">':'<div class="thumb"></div>')+'</a><div class="t"><b>'+esc(p.title)+'</b><div class="meta">'+esc(money(p))+' · <span class="st'+(p.status==="sold"?' sold':'')+'">'+(p.status==="sold"?"Vendu":"En vente")+'</span>'+(isFeat(p)?' <span class="tag">À la une</span>':'')+'</div><div class="acts"><a class="btn alt sm" href="#/modifier/'+encodeURIComponent(p.id)+'">Modifier</a><button class="btn alt sm" data-tg="'+esc(p.id)+'" data-s="'+p.status+'">'+(p.status==="sold"?"Remettre en vente":"Marquer vendu")+'</button><button class="btn alt sm" data-rm="'+esc(p.id)+'">Supprimer</button></div></div></div>';
   }).join(""):'<p class="note">Tu n\'as pas encore de produit en vente.</p>';
   h+='<h2>Mon profil de vendeur</h2><form id="pf" novalidate>'+field("pn","Nom affiché","text",'maxlength="60" value="'+esc(pr.name||"")+'"')+field("pw","Numéro WhatsApp","tel",'inputmode="tel" maxlength="20" value="'+esc(pr.whatsapp||"")+'" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.")+field("pv","Nom d'utilisateur Nuvalk","text",'autocapitalize="none" maxlength="40" value="'+esc(pr.nuvalk||"")+'" placeholder="@toi"')+cityField("pc",pr.city)+payField(pr.payments)+'<div class="err" id="perr" role="alert"></div><button class="btn alt" type="submit">Enregistrer mon profil</button></form>';
+  h+='<h2>Mes badges</h2>'+achHtml({products:list.length,followers:pr.followers||0,likes:list.reduce(function(a,x){return a+(x.likes||0);},0),verified:vOk(pr.verified,pr.verified_until)||pr.founder},true);
+  h+='<h2>Défi de la semaine</h2><div id="chalbox"><p class="note">Chargement…</p></div>';
   h+='<h2>Notifications</h2><div id="pushbox"></div>';
   h+='<h2>Outils</h2>'+(adm&&pm==="test"?'<a class="btn alt" href="#/commandes">📦 Mes commandes (mode test)</a>':'')+(adm?'<a class="btn" href="#/admin">Espace propriétaire'+(NADM>0?'<span class="dot">'+NADM+'</span>':'')+'</a>':'')+'<a class="btn alt" href="cahier.html">Mon cahier : ventes, stock, dettes</a><button class="btn alt" id="out">Se déconnecter</button>';
   view.innerHTML=h;
@@ -1521,6 +1566,7 @@ async function showAccount(rid){
   };
   wireCity("pc");wirePay();
   paintPushBox();
+  paintChallenge(rid);
   loadMyStories(rid);
   $("avin").onchange=async function(){
     var f=this.files&&this.files[0],err=$("averr");err.textContent="";this.value="";
@@ -1777,16 +1823,12 @@ async function showPro(rid){
   if(rid!==routeId)return;
   var P=CFG.PRO_PRICES||{};
   var h='<button class="back" id="back">← Retour</button><h1 tabindex="-1" id="ptitle">Booster ma boutique</h1><p class="note">Fais ta demande ici. Le fondateur te répond et te dit comment payer par Mobile Money. Aucun paiement n\'est fait dans l\'application.</p>';
-  var bblk=await badgeBlock(mine);
-  h+=BOOSTS.map(function(b){if(b[0]==="badge")return bblk;return '<div class="offer"><h3>'+b[1]+'</h3><p style="margin:0">'+b[2]+'</p><div class="pz">'+esc(P[b[0]]||"Tarif sur demande")+'</div><button class="btn" data-bk="'+b[0]+'">Faire la demande</button></div>';}).join("");
+  h+=BOOSTS.map(function(b){return '<div class="offer"><h3>'+b[1]+'</h3><p style="margin:0">'+b[2]+'</p><div class="pz">'+esc(P[b[0]]||"Tarif sur demande")+'</div><button class="btn" data-bk="'+b[0]+'">Faire la demande</button></div>';}).join("");
   h+='<div class="field"><label for="bn">Message au fondateur (facultatif)</label><input id="bn" type="text" maxlength="200" placeholder="Ex. Je vends des téléphones à Gombe"></div><div class="err" id="ber" role="alert"></div>';
   var n=waNum(CFG.ADMIN_WHATSAPP);if(n)h+='<a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/'+n+'?text='+encodeURIComponent("Bonjour, je voudrais booster ma boutique sur Ma boutique.")+'">Écrire au fondateur sur WhatsApp</a>';
   if(mine.length)h+='<h2>Mes demandes</h2>'+mine.map(function(b){return '<div class="hd"><div class="t"><span>'+esc(boostName(b.kind))+'</span><span>'+(b.status==="done"?"Traité":b.status==="refused"?"Refusé":"En attente")+'</span></div><small>'+esc(dstr(b.created_at))+'</small></div>';}).join("");
   view.innerHTML=h;$("ptitle").focus({preventScroll:true});$("back").onclick=function(){location.hash="#/compte";};
-  view.onclick=async function(e){
-    var bq=e.target.closest("[data-bkb]");if(bq){bq.disabled=true;$("ber").textContent="";try{await API.badgeRequest($("bn").value.trim());toast("Demande envoyée. Le fondateur va l'examiner.");showPro(rid);}catch(ex){$("ber").textContent=/duplicate|déjà/i.test(ex.message||"")?"Tu as déjà une demande en attente.":friendly(ex);bq.disabled=false;}return;}
-    var bp=e.target.closest("[data-bpay]");if(bp){badgePay(bp.getAttribute("data-bpay"),bp);return;}
-    var b=e.target.closest("[data-bk]");if(!b)return;b.disabled=true;$("ber").textContent="";
+  view.onclick=async function(e){var b=e.target.closest("[data-bk]");if(!b)return;b.disabled=true;$("ber").textContent="";
     try{await API.boostRequest(b.getAttribute("data-bk"),$("bn").value.trim());toast("Demande envoyée. Le fondateur te répondra.");showPro(rid);}
     catch(ex){$("ber").textContent=/duplicate|déjà/i.test(ex.message||"")?"Tu as déjà une demande en attente pour cette offre.":friendly(ex);b.disabled=false;}};
 }
@@ -1795,7 +1837,7 @@ function boostsHtml(d){
   if(l===null||l===undefined)return '<h2>Demandes de boost</h2><p class="note">Pas encore actif : lance la migration v20 dans Supabase.</p>';
   var open=l.filter(function(b){return b.status==="open";}).length;
   return '<h2>Demandes de boost ('+open+' en attente)</h2>'+(l.length?'<p class="note">Après paiement, active le badge ou « À la une » plus bas, puis marque la demande comme traitée.</p>'+l.slice(0,50).map(function(b){
-    return '<div class="hd"><div class="t"><span>'+esc(boostName(b.kind))+'</span><span>'+(b.status==="done"?"Traité":b.status==="refused"?"Refusé":"En attente")+'</span></div><small><a class="lnk" href="#/vendeur/'+encodeURIComponent(b.seller_id)+'">'+esc((b.profiles&&b.profiles.name)||"Vendeur")+'</a> · '+esc(dstr(b.created_at))+'</small>'+(b.note?'<small>« '+esc(b.note)+' »</small>':'')+(b.kind==="badge"&&b.status==="open"?'<small>'+(b.approved_at?'✅ Approuvé le '+esc(dstr(b.approved_at))+' · en attente du paiement de 3 $':'Wanasci Pay : '+esc(wpMerchant(b.profiles&&b.profiles.payments)||"non renseigné")+' · compte de '+Math.floor((Date.now()-new Date((b.profiles&&b.profiles.created_at)||Date.now()).getTime())/864e5)+' j · signalements ouverts : '+((d.reports||[]).filter(function(r){return r.seller_id===b.seller_id&&r.status==="open";}).length))+'</small>':'')+(b.status==="open"?'<div class="acts">'+(b.kind==="badge"&&!b.approved_at?'<button class="btn sm" data-ba="'+esc(b.id)+'">Approuver</button>':'')+'<button class="btn alt sm" data-bd="'+esc(b.id)+'">Marquer traité</button><button class="btn alt sm" data-br="'+esc(b.id)+'">Refuser</button></div>':'')+'</div>';
+    return '<div class="hd"><div class="t"><span>'+esc(boostName(b.kind))+'</span><span>'+(b.status==="done"?"Traité":b.status==="refused"?"Refusé":"En attente")+'</span></div><small><a class="lnk" href="#/vendeur/'+encodeURIComponent(b.seller_id)+'">'+esc((b.profiles&&b.profiles.name)||"Vendeur")+'</a> · '+esc(dstr(b.created_at))+'</small>'+(b.note?'<small>« '+esc(b.note)+' »</small>':'')+(b.status==="open"?'<div class="acts"><button class="btn alt sm" data-bd="'+esc(b.id)+'">Marquer traité</button><button class="btn alt sm" data-br="'+esc(b.id)+'">Refuser</button></div>':'')+'</div>';
   }).join(""):'<p class="note">Aucune demande.</p>');
 }
 function showLegal(kind){
@@ -1863,6 +1905,7 @@ async function showAdmin(rid,keep){
   h+='<p class="note">Un visiteur = un téléphone ou navigateur, compté une fois par jour. Une commande lancée = un clic sur « Commander » : la vente, le paiement et la livraison se font sur WhatsApp ou Nuvalk, donc tu vois l\'intérêt des acheteurs, pas les ventes réelles. Les acheteurs n\'ont pas de compte : seuls les vendeurs sont des inscrits.</p>';
   NADM=(d.boosts||[]).filter(function(b){return b.status==="open";}).length+(d.reports||[]).filter(function(r){return r.status!=="done";}).length;paintNotifs();
   var pmode="off";try{pmode=await API.payMode();}catch(e){}
+  try{var sw=await API.sellerOfWeek();SOWID=sw&&sw.id||"";}catch(e){SOWID="";}
   h+=payCardHtml(pmode);
   h+=boostsHtml(d);
   h+=reportsHtml(d);
@@ -1876,7 +1919,7 @@ async function showAdmin(rid,keep){
   h+=d.profiles.slice(0,100).map(function(x){
     var n=per[x.id]||0,num=waNum(x.whatsapp);
     var contact=[num?'<a target="_blank" rel="noopener" href="https://wa.me/'+num+'">WhatsApp +'+esc(num)+'</a>':'',x.nuvalk?'Nuvalk @'+esc(nvName(x.nuvalk)):''].filter(Boolean).join(" · ");
-    return '<div class="hd"><div class="t"><span>'+esc(x.name||"Vendeur")+badgeHtml(x)+'</span><span>'+n+(n>1?' produits':' produit')+'</span></div>'+(x.verified&&x.vuntil?'<small>Badge valable jusqu\'au '+esc(dstr(x.vuntil))+'</small>':'')+'<small>'+esc([x.city,'inscrit le '+dstr(x.created_at)].filter(Boolean).join(" · "))+'</small><small>'+(contact||'Aucun contact')+'</small><div class="acts"><button class="btn alt sm" data-vf="'+esc(x.id)+'" data-v="'+(x.verified?'0':'1')+'">'+(x.verified?'✔ Retirer le badge':'Vérifier ce vendeur')+'</button><button class="btn alt sm" data-pp="'+esc(x.id)+'">Pack Pro</button>'+(x.avatar?'<button class="btn alt sm" data-ca="'+esc(x.id)+'">Retirer la photo</button>':'')+'</div></div>';
+    return '<div class="hd"><div class="t"><span>'+esc(x.name||"Vendeur")+badgeHtml(x)+'</span><span>'+n+(n>1?' produits':' produit')+'</span></div>'+(x.verified&&x.vuntil?'<small>Badge valable jusqu\'au '+esc(dstr(x.vuntil))+'</small>':'')+'<small>'+esc([x.city,'inscrit le '+dstr(x.created_at)].filter(Boolean).join(" · "))+'</small><small>'+(contact||'Aucun contact')+'</small><div class="acts"><button class="btn alt sm" data-vf="'+esc(x.id)+'" data-v="'+(x.verified?'0':'1')+'">'+(x.verified?'✔ Retirer le badge':'Vérifier ce vendeur')+'</button><button class="btn alt sm" data-pp="'+esc(x.id)+'">Pack Pro</button><button class="btn alt sm" data-sow="'+esc(x.id)+'" data-on="'+(SOWID===x.id?'0':'1')+'">'+(SOWID===x.id?'⭐ Retirer vendeur de la semaine':'⭐ Vendeur de la semaine')+'</button>'+(x.avatar?'<button class="btn alt sm" data-ca="'+esc(x.id)+'">Retirer la photo</button>':'')+'</div></div>';
   }).join("")||'<p class="note">Aucun vendeur pour le moment.</p>';
   h+='<h2>Tous les produits ('+d.products.length+')</h2>';
   h+=d.products.slice(0,100).map(function(x){
@@ -1904,14 +1947,13 @@ async function showAdmin(rid,keep){
     if(pmb){pmb.disabled=true;try{await API.setPayMode(pmb.getAttribute("data-pm"));toast("Réglage enregistré.");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));pmb.disabled=false;}return;}
     var v30=e.target.closest("[data-v30]"),pp=e.target.closest("[data-pp]");
     if(v30||pp){var bt2=v30||pp;bt2.disabled=true;try{if(pp)await API.adminPro(pp.getAttribute("data-pp"),30);else await API.adminVerifyDays(v30.getAttribute("data-v30"),30);S.loaded=false;toast(pp?"Pack Pro activé : badge + 3 produits à la une pendant 30 jours.":"Badge activé pour 30 jours.");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));bt2.disabled=false;}return;}
-    var ba=e.target.closest("[data-ba]");
-    if(ba){ba.disabled=true;try{await API.badgeApprove(ba.getAttribute("data-ba"));toast("Approuvé. Le vendeur peut payer 3 $.");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));ba.disabled=false;}return;}
     var bd=e.target.closest("[data-bd]"),br=e.target.closest("[data-br]");
     if(bd||br){var bt=bd||br;bt.disabled=true;try{await API.boostSet(bt.getAttribute(bd?"data-bd":"data-br"),bd?"done":"refused");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));bt.disabled=false;}return;}
     var rpd=e.target.closest("[data-rpd]"),rpx=e.target.closest("[data-rpx]");
     if(rpd){rpd.disabled=true;try{await API.reportSet(rpd.getAttribute("data-rpd"),"done");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));rpd.disabled=false;}return;}
     if(rpx){if(rpx.getAttribute("data-c")!=="1"){rpx.setAttribute("data-c","1");rpx.textContent="Confirmer";setTimeout(function(){if(rpx.isConnected){rpx.removeAttribute("data-c");rpx.textContent="Supprimer";}},4000);return;}try{await API.reportDel(rpx.getAttribute("data-rpx"));showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));}return;}
     var ca=e.target.closest("[data-ca]");if(ca){ca.disabled=true;try{await API.adminClearAvatar(ca.getAttribute("data-ca"));toast("Photo retirée.");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));ca.disabled=false;}return;}
+    var sw=e.target.closest("[data-sow]");if(sw){sw.disabled=true;try{await API.setSellerOfWeek(sw.getAttribute("data-on")==="1"?sw.getAttribute("data-sow"):null);toast(sw.getAttribute("data-on")==="1"?"Vendeur de la semaine choisi.":"Vendeur de la semaine retiré.");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));sw.disabled=false;}return;}
     var vf=e.target.closest("[data-vf]"),ft=e.target.closest("[data-ft]");
     if(vf){vf.disabled=true;try{await API.adminVerify(vf.getAttribute("data-vf"),vf.getAttribute("data-v")==="1");S.loaded=false;toast(vf.getAttribute("data-v")==="1"?"Badge accordé.":"Badge retiré.");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));vf.disabled=false;}return;}
     if(ft){ft.disabled=true;var dd=+ft.getAttribute("data-d");try{await API.adminFeature(ft.getAttribute("data-ft"),dd);S.loaded=false;toast(dd>0?"Mis à la une pour "+dd+" jours.":"Retiré de la une.");showAdmin(routeId,window.scrollY);}catch(ex){toast(friendly(ex));ft.disabled=false;}return;}
@@ -1922,119 +1964,6 @@ async function showAdmin(rid,keep){
     try{await API.remove(id);if(old)API.drop(old.photos||[]);S.loaded=false;toast("Produit retiré.");showAdmin(routeId);}
     catch(ex){toast(friendly(ex));rm.disabled=false;}
   };
-}
-
-
-/* ---------- Wanasci Pay : paiement en ligne ---------- */
-var WPU=String(CFG.WP_URL||"https://wanasci-pay.onrender.com").replace(/\/$/,"");
-function wpMerchant(v){var m=payMap(v);if(!("wanasci" in m))return "";var n=String(m.wanasci||"").replace(/\D/g,"");return n&&n.length<=9?n:"";}
-function wpList(){try{return JSON.parse(localStorage.getItem("mb_wp")||"[]");}catch(e){return [];}}
-function wpSave(l){try{localStorage.setItem("mb_wp",JSON.stringify(l.slice(-20)));}catch(e){}}
-async function wpUsd(p){
-  var n=Number(p.price)||0;
-  if(p.currency==="USD")return Math.round(n*100)/100;
-  var rate=Number(CFG.WP_RATE)||2300;
-  try{var r=await fetch(WPU+"/api/rates");var j=await r.json();if(j&&j.rates&&Number(j.rates.USD)>0)rate=Number(j.rates.USD);}catch(e){}
-  return Math.ceil(n/rate*100)/100;
-}
-async function wpPay(p,s,id,btn){
-  btn.disabled=true;
-  try{
-    var usd=await wpUsd(p);
-    if(!(usd>=1)){toast("Le paiement en ligne commence à 1 $.");btn.disabled=false;return;}
-    if(usd>500){toast("Maximum 500 $ par paiement en ligne.");btn.disabled=false;return;}
-    var ref="MB"+String(p.id).replace(/[^A-Za-z0-9]/g,"").slice(0,8)+Date.now().toString(36);
-    var l=wpList();l.push({ref:ref,pid:p.id,m:id,usd:usd,title:String(p.title||"").slice(0,80),wa:waNum(s.whatsapp)||"",at:Date.now()});wpSave(l);
-    var back=location.origin+location.pathname+"#/retour";
-    location.href=WPU+"/?m="+id+"&amount="+usd+"&ref="+ref+"&desc="+encodeURIComponent(String(p.title||"Commande").slice(0,50))+"&return="+encodeURIComponent(back);
-  }catch(e){toast("Impossible d'ouvrir Wanasci Pay. Réessaie.");btn.disabled=false;}
-}
-function wpCatchReturn(){
-  try{
-    var q=new URLSearchParams(location.search),ref=q.get("wp_ref");
-    if(!ref)return;
-    S.wpRet={ref:ref,flag:q.get("wp_paid")};
-    history.replaceState(null,"",location.pathname+"#/retour");
-  }catch(e){}
-}
-
-/* ---------- Badge vérifié automatisé ---------- */
-var BADGE_USD=3;
-async function wpIdVerified(id){try{var r=await fetch(WPU+"/api/id-check?m="+encodeURIComponent(id));var j=await r.json();return j&&j.verified?1:(j&&j.exists?0:-1);}catch(e){return null;}}
-async function badgeBlock(mine){
-  var b=(mine||[]).filter(function(x){return x.kind==="badge";})[0];
-  var P=CFG.PRO_PRICES||{};
-  var head='<div class="offer"><h3>Badge vérifié ✔</h3><p style="margin:0">Le badge bleu rassure les acheteurs. Il est donné aux vendeurs dont l\'identité est vérifiée.</p><div class="pz">'+esc(P.badge||"3 $ par mois")+'</div>';
-  if(b&&b.status==="open"&&!b.approved_at)return head+'<p class="note">⏳ Demande reçue. Le fondateur examine ton dossier. Tu seras prévenu ici dès que tu pourras payer.</p></div>';
-  if(b&&b.status==="open"&&b.approved_at)return head+'<p class="note">✅ Ton dossier est accepté. Paie '+BADGE_USD+' $ avec Wanasci Pay : ton badge s\'active tout seul pour 30 jours.</p><button class="btn" data-bpay="'+esc(b.id)+'">Payer '+BADGE_USD+' $ avec Wanasci Pay</button></div>';
-  var info={since:null,products:0};try{info=await API.badgeInfo();}catch(e){}
-  var pay=wpMerchant((cur.profile||{}).payments),idv=pay?await wpIdVerified(pay):0;
-  var age=info.since?Math.floor((Date.now()-new Date(info.since).getTime())/864e5):0;
-  var c1=idv===1,c2=age>=14,c3=info.products>=3;
-  function li(ok,t){return '<li>'+(ok?'✅ ':'❌ ')+t+'</li>';}
-  var why=!pay?'Ajoute ton numéro Wanasci Pay dans ton compte (section paiements), puis vérifie ton identité dans l\'application Wanasci Pay.':idv===-1?'Ce numéro Wanasci Pay est introuvable. Corrige-le dans ton compte.':idv===null?'Impossible de joindre Wanasci Pay pour l\'instant.':'Dans Wanasci Pay : Profil → Vérification d\'identité.';
-  var h=head+'<ul style="list-style:none;padding:0;margin:8px 0">'+li(c1,'Identité vérifiée dans Wanasci Pay')+li(c2,'Compte créé depuis au moins 14 jours (actuellement '+age+' j)')+li(c3,'Au moins 3 produits publiés (actuellement '+info.products+')')+'<li>🛡️ Aucun signalement ouvert contre toi (vérifié à l\'envoi)</li></ul>';
-  if(!c1)h+='<p class="note">'+esc(why)+'</p>';
-  h+='<button class="btn" data-bkb="1"'+(c1&&c2&&c3?'':' disabled')+'>Demander le badge</button></div>';
-  return h;
-}
-async function badgePay(reqId,btn){
-  btn.disabled=true;
-  try{
-    var fm=await API.founderPay();var m=wpMerchant(fm)||String(CFG.WP_BADGE_MERCHANT||"").replace(/\D/g,"");
-    if(!m){toast("Le paiement du badge n'est pas encore prêt. Contacte le fondateur.");btn.disabled=false;return;}
-    var ref="BDG"+String(reqId).replace(/[^A-Za-z0-9]/g,"").slice(0,24);
-    var l=wpList();l.push({ref:ref,kind:"badge",req:String(reqId),m:m,usd:BADGE_USD,title:"Badge vérifié",at:Date.now()});wpSave(l);
-    var back=location.origin+location.pathname+"#/retour";
-    location.href=WPU+"/?m="+m+"&amount="+BADGE_USD+"&ref="+ref+"&desc="+encodeURIComponent("Badge vérifié (30 jours)")+"&return="+encodeURIComponent(back);
-  }catch(e){toast("Impossible d'ouvrir Wanasci Pay. Réessaie.");btn.disabled=false;}
-}
-async function badgeReturn(rec,l,rid){
-  var h='<h1 tabindex="-1" id="ptitle">Badge vérifié</h1>',back='<a class="btn alt" href="#/compte">Retour à mon compte</a>';
-  view.innerHTML=h+'<p class="note">Vérification du paiement…</p>';
-  if(!cur){renderAuth("login");return;}
-  var d=null,bad="";
-  try{var r=await fetch(WPU+"/api/pay-status?m="+encodeURIComponent(rec.m)+"&ref="+encodeURIComponent(rec.ref));d=await r.json();}catch(e){bad="Impossible de vérifier pour l'instant. Vérifie ta connexion.";}
-  if(rid!==routeId)return;
-  var mine=wpMerchant((cur.profile||{}).payments);
-  if(d&&d.paid&&Number(d.amountCents)>=BADGE_USD*100){
-    if(!d.payerVerified){h+='<div class="tip"><b>⚠️ Identité non vérifiée</b><br>Le compte qui a payé n\'a pas son identité vérifiée dans Wanasci Pay. Le badge n\'est pas activé. Contacte le fondateur.</div>'+back;}
-    else if(String(d.payerId)!==String(mine)){h+='<div class="tip"><b>⚠️ Compte différent</b><br>Le paiement vient d\'un autre compte Wanasci Pay que celui indiqué dans ton profil. Le badge n\'est pas activé. Contacte le fondateur.</div>'+back;}
-    else{
-      try{if(!rec.done)await API.badgeActivate(rec.req,d.ref||rec.ref,d.payerId);rec.done=true;wpSave(l.map(function(x){return x.ref===rec.ref?rec:x;}));S.loaded=false;
-        try{var m=await API.me();if(m)cur=m;}catch(e2){}
-        h+='<div class="tip"><b>🎉 Paiement reçu — ton badge est actif</b><br>Il est valable 30 jours. Merci !</div>'+back;}
-      catch(ex){h+='<div class="tip"><b>Paiement reçu, mais le badge n\'a pas pu s\'activer</b><br>'+esc(friendly(ex))+'<br>Ne repaie pas. Contacte le fondateur avec la référence '+esc(d.ref||rec.ref)+'.</div><button class="btn" id="wpretry">Réessayer</button>'+back;}
-    }
-  }else if(d&&d.paid){h+='<div class="tip"><b>⚠️ Montant insuffisant</b><br>Le badge coûte '+BADGE_USD+' $. Contacte le fondateur.</div>'+back;}
-  else{h+='<div class="tip"><b>Paiement non terminé</b><br>'+esc(bad||"Nous n'avons pas trouvé de paiement. Si tu as payé il y a quelques secondes, réessaie.")+'</div><button class="btn" id="wpretry">Vérifier encore</button><a class="btn alt" href="'+WPU+"/?m="+esc(rec.m)+"&amount="+BADGE_USD+"&ref="+esc(rec.ref)+'">Payer maintenant</a>'+back;}
-  view.innerHTML=h;var rt=$("wpretry");if(rt)rt.onclick=function(){badgeReturn(rec,wpList(),routeId);};
-}
-async function showReturn(rid){
-  var ref=S.wpRet&&S.wpRet.ref,l=wpList(),rec=null;
-  if(ref)rec=l.filter(function(x){return x.ref===ref;})[0];
-  if(!rec&&l.length)rec=l[l.length-1];
-  if(!rec){location.hash="#/";return;}
-  if(rec.kind==="badge"){return badgeReturn(rec,l,rid);}
-  view.innerHTML='<h1 tabindex="-1" id="ptitle">Paiement</h1><p class="note">Vérification du paiement…</p>';
-  var d=null,bad="";
-  try{var r=await fetch(WPU+"/api/pay-status?m="+encodeURIComponent(rec.m)+"&ref="+encodeURIComponent(rec.ref));d=await r.json();}catch(e){bad="Impossible de vérifier pour l'instant. Vérifie ta connexion.";}
-  if(rid!==routeId)return;
-  var h='<h1 tabindex="-1" id="ptitle">Paiement</h1>';
-  var link='<a class="btn alt" href="#/p/'+encodeURIComponent(rec.pid)+'">Retour au produit</a>';
-  if(d&&d.paid&&Number(d.amountCents)>=Math.round(rec.usd*100)){
-    rec.paid=true;wpSave(l.map(function(x){return x.ref===rec.ref?rec:x;}));
-    h+='<div class="tip"><b>✅ Paiement reçu</b><br>'+esc(rec.title)+' : <b>'+esc(String(rec.usd).replace(".",","))+' $</b><br>Référence : '+esc(rec.ref)+'</div>'+
-      '<p class="note">Contacte maintenant le vendeur pour la livraison ou le retrait. Donne-lui la référence ci-dessus.</p>'+
-      (rec.wa?'<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/'+esc(rec.wa)+'?text='+encodeURIComponent("Bonjour, j'ai payé « "+rec.title+" » ("+rec.usd+" $) avec Wanasci Pay. Référence : "+rec.ref)+'">Écrire au vendeur sur WhatsApp</a>':'')+link;
-  }else if(d&&d.paid){
-    h+='<div class="tip"><b>⚠️ Montant différent</b><br>Un paiement existe pour cette commande, mais le montant est inférieur à '+esc(String(rec.usd).replace(".",","))+' $. Contacte le vendeur.</div>'+link;
-  }else{
-    h+='<div class="tip"><b>Paiement non terminé</b><br>'+esc(bad||"Nous n'avons pas trouvé de paiement pour cette commande. Si tu as payé il y a quelques secondes, réessaie.")+'</div><button class="btn" id="wpretry">Vérifier encore</button><a class="btn alt" href="'+WPU+"/?m="+esc(rec.m)+"&amount="+esc(rec.usd)+"&ref="+esc(rec.ref)+'">Payer maintenant</a>'+link;
-  }
-  view.innerHTML=h;
-  var rt=$("wpretry");if(rt)rt.onclick=function(){showReturn(routeId);};
-  var t=$("ptitle");try{t.focus({preventScroll:true});}catch(e){}
 }
 
 /* ---------- Navigation ---------- */
@@ -2060,7 +1989,6 @@ function route(){
   else if(r==="messages")showMessages(rid,a[1]?decodeURIComponent(a[1]):"");
   else if(r==="pro")showPro(rid);
   else if(r==="commandes")showOrders(rid);
-  else if(r==="retour")showReturn(rid);
   else if(r==="admin")showAdmin(rid);
   else if(r==="nouveau")showForm(null,rid);
   else if(r==="modifier"&&a[1])showForm(decodeURIComponent(a[1]),rid);
@@ -2077,7 +2005,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-fw]"
 window.addEventListener("hashchange",route);
 $("homeBtn").onclick=function(){if(location.hash&&location.hash!=="#/"&&location.hash!=="#"){location.hash="#/";}else{S.q="";S.cat="";S.loaded=false;showHome();window.scrollTo(0,0);}};
 $("sellBtn").onclick=function(){location.hash="#/compte";};
-wpCatchReturn();banner();updateBar();route();trackVisit();setTimeout(checkNotifs,600);
+banner();updateBar();route();trackVisit();setTimeout(checkNotifs,600);
 if(cur)API.me().then(function(m){if(m){cur=m;updateBar();}else if(session){/* session expirée */}}).catch(function(e){if(e&&(e.status===401||e.status===403)){saveSession(null);cur=null;updateBar();}});
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js");}}catch(e){}
 })();
