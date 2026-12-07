@@ -43,6 +43,10 @@ textarea{min-height:96px;resize:vertical}
 .newt{color:#16A34A}
 .sfw{margin-left:6px;min-height:30px;padding:0 10px;border:1px solid rgba(255,255,255,.8);border-radius:999px;background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .sfw.on{background:#fff;color:#111}
+.rq{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:var(--card)}
+.rq h3{margin:0 0 4px;font-size:1.05rem}
+.rq .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.rqf{display:grid;gap:8px;margin:12px 0}
 .ach{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 0}
 .ab{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#ddd);border-radius:99px;padding:3px 10px;font-size:.82rem;background:var(--card,#fff)}
 .ab i{font-style:normal}
@@ -401,6 +405,39 @@ function achHtml(o,mine){
   if(mine&&next)h+='<p class="note" style="margin:6px 0 0">Prochain badge : '+next.ic+' '+esc(next.t)+'</p>';
   return got.length||mine?h:"";
 }
+async function statusCard(p){
+  var W=1080,H=1920,c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");
+  var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0F2A43");g.addColorStop(1,"#1F4E79");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle="#FFB703";x.fillRect(0,0,W,18);
+  x.fillStyle="#fff";x.textAlign="left";x.font="700 56px sans-serif";x.fillText("Ma boutique",70,150);
+  var u=safeUrl(p.photos&&p.photos[0]),img=null;
+  if(u)img=await new Promise(function(res){var i=new Image();i.crossOrigin="anonymous";i.onload=function(){res(i);};i.onerror=function(){res(null);};i.src=u;});
+  x.save();x.beginPath();if(x.roundRect)x.roundRect(70,210,940,940,36);else x.rect(70,210,940,940);x.clip();
+  x.fillStyle="#E8EDF3";x.fillRect(70,210,940,940);
+  if(img){var r=Math.max(940/img.width,940/img.height),w=img.width*r,h=img.height*r;x.drawImage(img,70+(940-w)/2,210+(940-h)/2,w,h);}
+  x.restore();
+  function wrap(t,max,lines){var ws=String(t).split(/\s+/),out=[],cur="";ws.forEach(function(w){var tt=cur?cur+" "+w:w;if(x.measureText(tt).width>max&&cur){out.push(cur);cur=w;}else cur=tt;});if(cur)out.push(cur);if(out.length>lines){out=out.slice(0,lines);out[lines-1]=out[lines-1].replace(/.{0,2}$/,"…");}return out;}
+  x.fillStyle="#fff";x.font="700 68px sans-serif";var y=1250;wrap(p.title,940,2).forEach(function(l){x.fillText(l,70,y);y+=82;});
+  var pr=money(p);x.font="800 84px sans-serif";var pw=x.measureText(pr).width+80;
+  x.fillStyle="#FFB703";x.beginPath();if(x.roundRect)x.roundRect(70,y+10,pw,130,65);else x.rect(70,y+10,pw,130);x.fill();
+  x.fillStyle="#0F2A43";x.fillText(pr,110,y+104);
+  x.fillStyle="#BFD0E0";x.font="500 44px sans-serif";var s=p.seller||{};
+  x.fillText([s.name,s.city].filter(Boolean).join(" · ").slice(0,44),70,y+235);
+  x.fillStyle="#fff";x.font="700 48px sans-serif";x.fillText("Commande sur Ma boutique",70,1760);
+  x.fillStyle="#FFB703";x.font="500 34px sans-serif";x.fillText(location.href.split("#")[0].replace(/^https?:\/\//,"").replace(/index\.html$/,"").replace(/\/$/,"").slice(0,52),70,1820);
+  return await new Promise(function(res){c.toBlob(function(b){res(b);},"image/png");});
+}
+async function shareStatusCard(p,btn){
+  var old=btn.textContent;btn.disabled=true;btn.textContent="Création…";
+  try{
+    var b=await statusCard(p);if(!b)throw new Error("canvas");
+    var f=new File([b],"ma-boutique-"+String(p.id).slice(0,6)+".png",{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:p.title+" – "+money(p)+"\n"+productLink(p.id)});}catch(e){}}
+    else{var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);toast("Image enregistrée : ajoute-la à ton statut WhatsApp.");}
+  }catch(e){toast("Impossible de créer la carte pour le moment.");}
+  btn.disabled=false;btn.textContent=old;
+}
+var CURP=null;
 function isFeat(p){return !!(p&&p.featured_until&&new Date(p.featured_until).getTime()>Date.now());}
 function friendly(e){
   var m=(e&&e.message)||"";
@@ -411,6 +448,10 @@ function friendly(e){
   if(/rate limit|too many|security purposes/i.test(m))return "Trop d'essais. Attends quelques minutes puis réessaie.";
   if(/valid email|invalid.*email|email.*invalid/i.test(m))return "Cette adresse e-mail n'est pas valide.";
   if(/payments_off/i.test(m))return "Les paiements ne sont pas activés.";
+  if(/own_product/i.test(m))return "C'est ton produit : tu ne peux pas le mettre en favori.";
+  if(/too_many_favorites/i.test(m))return "Tu as atteint 200 favoris. Retires-en quelques-uns.";
+  if(/too_many_requests/i.test(m))return "Tu as déjà 3 demandes ouvertes. Ferme-en une d'abord.";
+  if(/bad_title/i.test(m))return "Écris ce que tu cherches (3 lettres au moins).";
   if(/challenge_incomplete/i.test(m))return "Le défi n'est pas encore terminé : publie 3 produits cette semaine.";
   if(/challenge_claimed/i.test(m))return "Tu as déjà reçu la récompense de cette semaine.";
   if(/bad_transition|bad_status/i.test(m))return "Cette action n'est plus possible pour cette commande.";
@@ -546,6 +587,12 @@ var Remote={
   async challenge(){return await http("POST",BASE+"/rest/v1/rpc/weekly_challenge_status",{});},
   async claimChallenge(){return await http("POST",BASE+"/rest/v1/rpc/claim_weekly_challenge",{});},
   async topCities(){try{var r=await http("POST",BASE+"/rest/v1/rpc/top_cities",{});return Array.isArray(r)?r:[];}catch(e){return [];}},
+  async favIds(){if(!cur)return [];var r=await http("POST",BASE+"/rest/v1/rpc/fav_list",{});return Array.isArray(r)?r:[];},
+  async favToggle(id,on){await http("POST",BASE+"/rest/v1/rpc/fav_toggle",{p_product:id,p_on:!!on});},
+  async favProducts(){var f=await API.favIds();if(!f.length)return [];var m={};f.forEach(function(x){m[x.product_id]=x;});var rows=await http("GET",BASE+"/rest/v1/products?"+SEL+"&status=eq.active&id=in.("+f.map(function(x){return x.product_id;}).join(",")+")");var out=rows.map(norm);out.forEach(function(p){p._saved=Number(m[p.id].price_at_save)||0;p._scur=m[p.id].currency;});out.sort(function(a,b){return f.findIndex(function(x){return x.product_id===a.id;})-f.findIndex(function(x){return x.product_id===b.id;});});return out;},
+  async requests(){var r=await http("POST",BASE+"/rest/v1/rpc/requests_list",{});return Array.isArray(r)?r:[];},
+  async requestCreate(o){return await http("POST",BASE+"/rest/v1/rpc/request_create",{p_title:o.title,p_budget:o.budget,p_city:o.city,p_note:o.note,p_show_wa:!!o.show_wa});},
+  async requestClose(id){await http("POST",BASE+"/rest/v1/rpc/request_close",{p_id:id});},
   async topSellersCity(c){var r=await http("POST",BASE+"/rest/v1/rpc/top_sellers_city",{p_city:c});return Array.isArray(r)?r.map(function(x){x.verified=vOk(x.verified,x.verified_until);return x;}):r;},
   async setPayMode(m){await http("POST",BASE+"/rest/v1/rpc/admin_set_pay_mode",{p_mode:m==="test"?"test":"off"});},
   async placeOrder(pid,q){return await http("POST",BASE+"/rest/v1/rpc/place_order",{p_product:pid,p_qty:q||1});},
@@ -749,6 +796,12 @@ var Demo={
   async challenge(){var d=dload(),w=weekStart(),n=d.products.filter(function(p){return p.seller_id===cur.id&&p.status==="active"&&new Date(p.created_at).getTime()>=w;}).length;var cl=(d.settings&&d.settings.claims)||{};return{count:n,goal:3,claimed:!!cl[cur.id+"|"+w],ends:new Date(w+7*864e5).toISOString()};},
   async claimChallenge(){var d=dload(),st=await API.challenge();if(st.claimed)throw new Error("challenge_claimed");if(st.count<3)throw new Error("challenge_incomplete");var w=weekStart();d.settings=d.settings||{};d.settings.claims=d.settings.claims||{};d.settings.claims[cur.id+"|"+w]=1;var mine=d.products.filter(function(p){return p.seller_id===cur.id&&p.status==="active";}).sort(function(a,b){return a.created_at<b.created_at?1:-1;})[0];if(mine){var b=mine.featured_until&&new Date(mine.featured_until).getTime()>Date.now()?new Date(mine.featured_until).getTime():Date.now();mine.featured_until=new Date(b+3*864e5).toISOString();}dsave(d);return{ok:true};},
   async topCities(){var l=await API.topSellers();var m={};dload().users.forEach(function(u){var c=((u.profile||{}).city||"").trim();if(c&&dload().products.some(function(p){return p.seller_id===u.id&&p.status==="active";})){var k=c.toLowerCase();m[k]=m[k]||{city:c,n:0};m[k].n++;}});return Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return b.n-a.n;}).slice(0,8);},
+  async favIds(){if(!cur)return [];var d=dload();return (d.favs||[]).filter(function(x){return x.user===cur.id;}).map(function(x){return{product_id:x.product,price_at_save:x.price,currency:x.currency};});},
+  async favToggle(id,on){if(!cur)throw new Error("not_authenticated");var d=dload();d.favs=d.favs||[];var p=d.products.filter(function(x){return x.id===id;})[0];d.favs=d.favs.filter(function(x){return !(x.user===cur.id&&x.product===id);});if(on){if(!p||p.status!=="active")throw new Error("product_unavailable");if(p.seller_id===cur.id)throw new Error("own_product");d.favs.push({user:cur.id,product:id,price:p.price,currency:p.currency||"FC"});}dsave(d);},
+  async favProducts(){var d=dload(),f=await API.favIds(),out=[];f.forEach(function(x){var p=d.products.filter(function(y){return y.id===x.product_id&&y.status==="active";})[0];if(p){var n=dnorm(d,p);n._saved=Number(x.price_at_save)||0;n._scur=x.currency;out.push(n);}});return out;},
+  async requests(){var d=dload(),W=14*864e5;return (d.requests||[]).filter(function(r){return r.status==="open"&&Date.now()-new Date(r.created_at).getTime()<W;}).sort(function(a,b){return a.created_at<b.created_at?1:-1;}).map(function(r){var u=d.users.filter(function(x){return x.id===r.user_id;})[0],pr=(u&&u.profile)||{};return{id:r.id,user_id:r.user_id,title:r.title,budget:r.budget,city:r.city,note:r.note,created_at:r.created_at,name:pr.name||"",avatar:pr.avatar||"",whatsapp:r.show_wa?(pr.whatsapp||""):"",mine:!!(cur&&r.user_id===cur.id)};});},
+  async requestCreate(o){if(!cur)throw new Error("not_authenticated");var d=dload();d.requests=d.requests||[];if(String(o.title||"").trim().length<3)throw new Error("bad_title");if(d.requests.filter(function(r){return r.user_id===cur.id&&r.status==="open";}).length>=3)throw new Error("too_many_requests");var id="rq"+Date.now();d.requests.push({id:id,user_id:cur.id,title:o.title.trim().slice(0,80),budget:(o.budget||"").slice(0,30),city:(o.city||"").slice(0,40),note:(o.note||"").slice(0,300),show_wa:!!o.show_wa,status:"open",created_at:new Date().toISOString()});dsave(d);return id;},
+  async requestClose(id){var d=dload();(d.requests||[]).forEach(function(r){if(r.id===id&&cur&&r.user_id===cur.id)r.status="closed";});dsave(d);},
   async topSellersCity(c){var l=await API.topSellers();var k=String(c||"").trim().toLowerCase();return l.filter(function(x){return String(x.city||"").trim().toLowerCase()===k;});},
   async setPayMode(m){var d=dload();d.settings=d.settings||{};d.settings.pay_mode=m==="test"?"test":"off";dsave(d);},
   async placeOrder(pid,q){
@@ -951,7 +1004,7 @@ async function loadList(reset){
   S.loading=false;paintGrid();
 }
 function showHome(){
-  view.innerHTML='<form class="search" id="sf" role="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Que cherches-tu ?" aria-label="Rechercher un produit" value="'+esc(S.q)+'"><button class="go" type="submit">Chercher</button></form><div class="strow" id="strow" hidden></div><div id="sowbox"></div><a class="disc" href="#/decouvrir">✨ Découvrir en glissant</a><div class="disc2"><a href="#/abonnements" id="nfl">★ Mes vendeurs'+(NFOL>0?'<span class="dot">'+(NFOL>99?'99+':NFOL)+'</span>':'')+'</a><a href="#/top">🏆 Top vendeurs</a></div><select id="cf" class="cf" aria-label="Filtrer par commune ou ville"><option value="">Toutes les communes et villes</option><option value="Kinshasa">Toute la ville de Kinshasa</option><optgroup label="Communes de Kinshasa">'+COMMUNES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup><optgroup label="Autres villes">'+VILLES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup></select><div class="chips" id="chips" role="group" aria-label="Catégories"></div><div class="chips" id="subs" role="group" aria-label="Sous-catégories" hidden></div><div style="text-align:center"><a class="link" href="#/categories">Voir toutes les catégories</a></div><div id="grid" class="grid" aria-live="polite"></div><div id="more"></div><footer>Wanasci Global<br>Les visites sont comptées de façon anonyme.</footer>';
+  view.innerHTML='<form class="search" id="sf" role="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Que cherches-tu ?" aria-label="Rechercher un produit" value="'+esc(S.q)+'"><button class="go" type="submit">Chercher</button></form><div class="strow" id="strow" hidden></div><div id="sowbox"></div><a class="disc" href="#/decouvrir">✨ Découvrir en glissant</a><div class="disc2"><a href="#/abonnements" id="nfl">★ Mes vendeurs'+(NFOL>0?'<span class="dot">'+(NFOL>99?'99+':NFOL)+'</span>':'')+'</a><a href="#/top">🏆 Top vendeurs</a><a href="#/favoris">🔖 Mes favoris</a><a href="#/demandes">🛍️ Demandes</a></div><select id="cf" class="cf" aria-label="Filtrer par commune ou ville"><option value="">Toutes les communes et villes</option><option value="Kinshasa">Toute la ville de Kinshasa</option><optgroup label="Communes de Kinshasa">'+COMMUNES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup><optgroup label="Autres villes">'+VILLES.map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join("")+'</optgroup></select><div class="chips" id="chips" role="group" aria-label="Catégories"></div><div class="chips" id="subs" role="group" aria-label="Sous-catégories" hidden></div><div style="text-align:center"><a class="link" href="#/categories">Voir toutes les catégories</a></div><div id="grid" class="grid" aria-live="polite"></div><div id="more"></div><footer>Wanasci Global<br>Les visites sont comptées de façon anonyme.</footer>';
   paintChips();
   loadStories();
   (async function(){var x=null;try{x=await API.sellerOfWeek();}catch(e){}var b=$("sowbox");if(!b||!x)return;x.id=x.id;b.innerHTML='<a class="sow" href="#/vendeur/'+encodeURIComponent(x.id)+'">'+avHtml(x,44)+'<span><small>⭐ Vendeur de la semaine</small><b>'+esc(x.name||"Vendeur")+badgeHtml(x)+'</b>'+(x.city?'<small>'+esc(x.city)+'</small>':'')+'</span></a>';})();
@@ -1325,8 +1378,12 @@ async function showDetail(id,rid){
       '</div>'+(why?'<p class="onote">'+why+'</p>':'')+'</div></div>';
   }
   LCOUNT[p.id]=p.likes||0;
+  CURP=p;var isFav=false,ownP=!!(cur&&p.seller&&p.seller.id===cur.id);
+  try{if(cur&&!ownP)isFav=(await API.favIds()).some(function(x){return x.product_id===p.id;});}catch(e){}
+  if(!ownP)h+='<button class="btn alt" id="fv" data-fv="'+esc(p.id)+'" data-on="'+(isFav?'1':'0')+'" aria-pressed="'+(isFav?'true':'false')+'">'+(isFav?'🔖 Dans mes favoris':'🔖 Mettre en favori')+'</button>';
   h+='<button class="btn alt lkbtn'+(LIKES[p.id]?' on':'')+'" id="lk" data-lk="'+esc(p.id)+'" aria-pressed="'+(LIKES[p.id]?'true':'false')+'"><span class="h">♥</span> J\'aime <span class="n">'+LCOUNT[p.id]+'</span></button>';
   if(p.seller&&p.seller.id&&!(cur&&p.seller.id===cur.id))h+='<button class="btn alt" data-msg="'+esc(p.seller.id)+'" data-mp="'+esc(p.id)+'">💬 Écrire au vendeur</button>';
+  h+='<button class="btn alt" id="stc" data-stc="1">📲 Carte pour statut WhatsApp</button>';
   if(payOk)h+='<button class="btn" id="paybtn">💳 Payer (TEST : argent fictif)</button>';
   else if(!own&&p.status!=="sold")h+='<button class="btn alt" id="paysoon">💳 Payer en ligne (bientôt)</button>';
   if(videoOk(p.video))h+='<a class="btn alt" target="_blank" rel="noopener noreferrer" href="'+esc(videoOk(p.video))+'">▶ Voir la vidéo</a>';
@@ -1538,7 +1595,7 @@ async function showAccount(rid){
   var h='<h1 tabindex="-1" id="ptitle">Bonjour '+esc(pr.name||"")+'</h1>';
   pr.id=cur.id;if(pr.founder||vOk(pr.verified,pr.verified_until))h+='<div class="vf'+(pr.founder?' fo':'')+'">'+(pr.founder?VBF2+' Fondateur de Ma boutique':VB+' Ton compte est vérifié'+(pr.verified_until?' jusqu\'au '+esc(dstr(pr.verified_until)):''))+'</div>';
   h+='<div class="avl">'+avHtml(pr,64)+'<div><label class="btn alt sm" id="avlab">'+(pr.avatar?'Changer ma photo':'Ajouter ma photo')+'<input id="avin" class="vh" type="file" accept="image/*"></label>'+(pr.avatar?' <button class="btn alt sm" id="avdel" type="button">Retirer</button>':'')+'<div class="err" id="averr" role="alert"></div></div></div>';
-  h+='<a class="btn" href="#/nouveau">Vendre un produit</a><a class="btn alt" href="#/messages">💬 Mes messages'+(NMSG>0?'<span class="dot">'+NMSG+'</span>':'')+'</a><a class="btn alt" href="#/pro">🚀 Booster ma boutique</a>';
+  h+='<a class="btn" href="#/nouveau">Vendre un produit</a><a class="btn alt" href="#/messages">💬 Mes messages'+(NMSG>0?'<span class="dot">'+NMSG+'</span>':'')+'</a><a class="btn alt" href="#/favoris">🔖 Mes favoris</a><a class="btn alt" href="#/demandes">🛍️ Demandes d\'achat</a><a class="btn alt" href="#/pro">🚀 Booster ma boutique</a>';
   h+='<button class="btn alt" id="shop">Partager ma boutique</button><h2>Mes stories</h2><p class="note">Une photo visible 24 heures en haut de l\'accueil, 5 au maximum. Écris la légende avant de choisir la photo.</p><input id="stcap" type="text" maxlength="120" placeholder="Légende (facultatif)" aria-label="Légende de la story"><label class="btn alt stadd" style="margin-top:8px" id="stlab">＋ Ajouter une story<input id="stin" class="vh" type="file" accept="image/*"></label><div class="err" id="sterr" role="alert"></div><div id="stmine"></div><div id="mystats"></div>';
   h+='<h2>Mes produits ('+list.length+')</h2>';
   h+=list.length?list.map(function(p){
@@ -1774,6 +1831,15 @@ function openMsgDialog(sid,pid){
     try{var cid=await API.sendMsg(sid,t,pid);close();location.hash="#/messages/"+encodeURIComponent(cid);}
     catch(ex){er.textContent=friendly(ex);b.disabled=false;}};
 }
+document.addEventListener("click",async function(e){
+  var sc=e.target.closest("[data-stc]");if(sc&&CURP){e.preventDefault();shareStatusCard(CURP,sc);return;}
+  var fv=e.target.closest("[data-fv]");if(fv){e.preventDefault();
+    if(!cur){toast("Connecte-toi pour enregistrer tes favoris.");location.hash="#/compte";return;}
+    var on=fv.getAttribute("data-on")!=="1";fv.disabled=true;
+    try{await API.favToggle(fv.getAttribute("data-fv"),on);fv.setAttribute("data-on",on?"1":"0");fv.setAttribute("aria-pressed",on?"true":"false");fv.textContent=on?"🔖 Dans mes favoris":"🔖 Mettre en favori";toast(on?"Ajouté aux favoris. Tu seras prévenu si le prix baisse.":"Retiré des favoris.");}
+    catch(ex){toast(friendly(ex));}
+    fv.disabled=false;return;}
+});
 document.addEventListener("click",function(e){var b=e.target.closest("[data-msg]");if(!b)return;e.preventDefault();
   if(!cur){toast("Connecte-toi pour écrire au vendeur.");location.hash="#/compte";return;}
   openMsgDialog(b.getAttribute("data-msg"),b.getAttribute("data-mp")||null);});
@@ -1816,6 +1882,40 @@ async function refreshUnread(){try{NMSG=await API.unread();paintNotifs();}catch(
 /* ---------- Booster ma boutique ---------- */
 var BOOSTS=[["badge","Badge vérifié ✔","Le badge bleu rassure les acheteurs. Avant de le donner, le fondateur vérifie ton identité."],["featured","À la une","Tes produits apparaissent en haut de l'accueil avec l'étiquette « À la une », pendant 7 jours."],["pro","Pack Pro","Le badge vérifié et « À la une » sur tes 3 produits les plus récents, à meilleur prix. Le badge reste tant que le fondateur ne le retire pas."]];
 function boostName(k){var b=BOOSTS.filter(function(x){return x[0]===k;})[0];return b?b[1]:k;}
+async function showFavs(rid){
+  var h='<button class="back" id="back">← Retour</button><h1 tabindex="-1" id="ptitle">🔖 Mes favoris</h1><p class="note">Tu es prévenu par notification quand le prix d\'un favori baisse (active les notifications dans Mon espace).</p>';
+  function wb(){var b=$("back");if(b)b.onclick=function(){if(history.length>1)history.back();else location.hash="#/";};}
+  if(!cur){view.innerHTML=h+'<div class="empty"><p>Connecte-toi pour retrouver tes favoris.</p><a class="btn" href="#/compte">Se connecter</a></div>';wb();return;}
+  view.innerHTML=h+loading();wb();
+  var list=null;try{list=await API.favProducts();}catch(e){if(rid!==routeId)return;view.innerHTML=h+errBox(friendly(e));wb();$("retry").onclick=function(){showFavs(rid);};return;}
+  if(rid!==routeId)return;
+  if(!list.length){view.innerHTML=h+'<div class="empty"><p>Aucun favori pour le moment.</p><p>Ouvre un produit et appuie sur « Mettre en favori ».</p><a class="btn" href="#/">Voir les produits</a></div>';wb();return;}
+  h+='<div class="grid">'+list.map(function(p){
+    var d=p._saved>0&&p.price<p._saved&&p._scur===p.currency?'<p class="note" style="margin:4px 0 0;color:var(--ok)"><b>💸 Baisse de prix</b><br>'+esc(money({price:p._saved,currency:p.currency}))+' → '+esc(money(p))+'</p>':'';
+    return '<div>'+cardHtml(p)+d+'</div>';}).join("")+'</div>';
+  view.innerHTML=h;wb();
+}
+async function showRequests(rid){
+  var h='<button class="back" id="back">← Retour</button><h1 tabindex="-1" id="ptitle">🛍️ Demandes d\'achat</h1><p class="note">Des clients disent ce qu\'ils cherchent. Si tu as le produit, réponds-leur. Une demande reste visible 14 jours.</p>';
+  function wb(){var b=$("back");if(b)b.onclick=function(){if(history.length>1)history.back();else location.hash="#/";};}
+  view.innerHTML=h+loading();wb();
+  var list=null;try{list=await API.requests();}catch(e){if(rid!==routeId)return;view.innerHTML=h+errBox(friendly(e));wb();$("retry").onclick=function(){showRequests(rid);};return;}
+  if(rid!==routeId)return;
+  if(cur)h+='<h2>Je cherche…</h2><form class="rqf" id="rqf"><input id="rqt" maxlength="80" placeholder="Ex. : robe wax taille M" aria-label="Ce que tu cherches" required><input id="rqb" maxlength="30" placeholder="Budget (ex. 50 $)" aria-label="Budget"><input id="rqc" maxlength="40" placeholder="Ville ou commune" aria-label="Ville" value="'+esc((cur.profile||{}).city||"")+'"><textarea id="rqn" maxlength="300" placeholder="Détails (couleur, état, livraison…)" aria-label="Détails"></textarea><label style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="rqw" style="width:22px;height:22px;min-height:0;padding:0;flex:none;margin:0"> <span>Afficher mon WhatsApp aux vendeurs</span></label><button class="btn" type="submit" id="rqg">Publier ma demande</button><p class="note" id="rqe" role="alert" style="color:var(--bad)"></p></form>';
+  else h+='<a class="btn" href="#/compte">Connecte-toi pour publier une demande</a>';
+  h+='<h2>Demandes en cours</h2>';
+  if(!list.length)h+='<div class="empty"><p>Aucune demande pour le moment.</p></div>';
+  h+=list.map(function(r){
+    var num=waNum(r.whatsapp);
+    return '<div class="rq"><h3>'+esc(r.title)+'</h3><small>'+esc([r.name||"Client",r.city,r.budget&&("Budget "+r.budget),ago(r.created_at)].filter(Boolean).join(" · "))+'</small>'+(r.note?'<p style="margin:6px 0 0">'+esc(r.note)+'</p>':'')+'<div class="acts">'+(r.mine?'<button class="btn alt sm" data-rqc="'+esc(r.id)+'">Fermer ma demande</button>':'<button class="btn alt sm" data-msg="'+esc(r.user_id)+'">💬 Écrire</button>'+(num?'<a class="btn wa sm" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent("Bonjour, j\'ai vu votre demande « "+r.title+" » sur Ma boutique.")+'">WhatsApp</a>':''))+'</div></div>';
+  }).join("");
+  view.innerHTML=h;wb();
+  var f=$("rqf");
+  if(f)f.onsubmit=async function(e){e.preventDefault();var err=$("rqe");err.textContent="";var b=$("rqg");b.disabled=true;
+    try{await API.requestCreate({title:$("rqt").value.trim(),budget:$("rqb").value.trim(),city:$("rqc").value.trim(),note:$("rqn").value.trim(),show_wa:$("rqw").checked});toast("Demande publiée.");showRequests(routeId);}
+    catch(ex){err.textContent=friendly(ex);b.disabled=false;}};
+  view.onclick=async function(e){var c=e.target.closest("[data-rqc]");if(!c)return;c.disabled=true;try{await API.requestClose(c.getAttribute("data-rqc"));toast("Demande fermée.");showRequests(routeId);}catch(ex){toast(friendly(ex));c.disabled=false;}};
+}
 async function showPro(rid){
   if(!cur){renderAuth("login");return;}
   view.innerHTML=loading();
@@ -1988,6 +2088,8 @@ function route(){
   else if(r==="conditions"||r==="confidentialite")showLegal(r);
   else if(r==="messages")showMessages(rid,a[1]?decodeURIComponent(a[1]):"");
   else if(r==="pro")showPro(rid);
+  else if(r==="favoris")showFavs(rid);
+  else if(r==="demandes")showRequests(rid);
   else if(r==="commandes")showOrders(rid);
   else if(r==="admin")showAdmin(rid);
   else if(r==="nouveau")showForm(null,rid);
