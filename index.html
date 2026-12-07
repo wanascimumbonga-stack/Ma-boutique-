@@ -523,7 +523,7 @@ async function http(method,url,body,extra,raw){
   return ct.indexOf("json")>=0?r.json():null;
 }
 var PCOLS="id,name,whatsapp,nuvalk,city,verified,payments,followers,founder,avatar,rating_sum,rating_count,verified_until";
-var SEL="select=*,profiles("+PCOLS+")",SELI="select=*,profiles!inner("+PCOLS+")";
+var SEL="select=*,profiles!seller_id("+PCOLS+")",SELI="select=*,profiles!seller_id!inner("+PCOLS+")";
 function okId(x){return /^[A-Za-z0-9_-]{1,40}$/.test(String(x));}
 function cityOk(c){return c==="Kinshasa"||COMMUNES.indexOf(c)>=0||VILLES.indexOf(c)>=0;}
 function norm(r){var s=r.profiles||{};return{id:r.id,title:r.title,description:r.description||"",price:Number(r.price),currency:r.currency||"FC",category:r.category,sizes:r.sizes||"",photos:r.photos||[],status:r.status,created_at:r.created_at,featured_until:r.featured_until||null,subcategory:r.subcategory||"",likes:Number(r.likes)||0,video:r.video_url||"",zone:r.zone||"",seller:{id:r.seller_id||s.id,name:s.name||"",whatsapp:s.whatsapp||"",nuvalk:s.nuvalk||"",city:s.city||"",payments:s.payments||"",followers:Number(s.followers)||0,verified:vOk(s.verified,s.verified_until),vuntil:s.verified_until||null,founder:!!s.founder,avatar:s.avatar||"",rsum:Number(s.rating_sum)||0,rcount:Number(s.rating_count)||0}};}
