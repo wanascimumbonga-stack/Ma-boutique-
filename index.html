@@ -460,6 +460,7 @@ function friendly(e){
   if(/rate limit|too many|security purposes/i.test(m))return "Trop d'essais. Attends quelques minutes puis réessaie.";
   if(/valid email|invalid.*email|email.*invalid/i.test(m))return "Cette adresse e-mail n'est pas valide.";
   if(/payments_off/i.test(m))return "Les paiements ne sont pas activés.";
+  if(/photos_unreadable/i.test(m))return "Impossible de lire une des photos. Retire-la puis ajoute-la de nouveau.";
   if(/video_unreadable/i.test(m))return "Impossible de lire cette vidéo. Essaie une autre vidéo.";
   if(/video_unsupported/i.test(m))return "Ton téléphone ne peut pas préparer cette vidéo ici. Ouvre l'application dans Chrome, ou colle un lien TikTok/YouTube.";
   if(/video_too_big/i.test(m))return "La vidéo est trop lourde même après compression. Choisis une vidéo plus courte.";
@@ -1151,6 +1152,64 @@ async function prepVideo(file,maxSec,onProg){
     return{blob:out,type:out.type,poster:poster,duration:limit};
   }finally{URL.revokeObjectURL(url);if(ac)try{ac.close();}catch(e){}}
 }
+/* Montage automatique : les photos du produit deviennent une courte vidéo verticale (zoom doux, fondus, titre, prix) */
+async function makeSlideshow(srcs,meta,onProg){
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error("video_unsupported");
+  var imgs=[];
+  for(var i=0;i<srcs.length;i++){
+    imgs.push(await new Promise(function(res,rej){var im=new Image();if(!/^(blob|data):/.test(srcs[i]))im.crossOrigin="anonymous";im.onload=function(){res(im);};im.onerror=function(){rej(new Error("photos_unreadable"));};im.src=srcs[i];}));
+  }
+  var W=540,H=960,cv=document.createElement("canvas");cv.width=W;cv.height=H;var cx=cv.getContext("2d");
+  var n=imgs.length,seg=n===1?6000:(n===2?4000:3000),FADE=500,total=n*(seg-FADE)+FADE,blurOk="filter" in cx;
+  function wrap(t,max,lines){var ws=String(t).split(/\s+/),out=[],c="";ws.forEach(function(w){var tt=c?c+" "+w:w;if(cx.measureText(tt).width>max&&c){out.push(c);c=w;}else c=tt;});if(c)out.push(c);if(out.length>lines){out=out.slice(0,lines);out[lines-1]=out[lines-1].replace(/.{0,2}$/,"…");}return out;}
+  function photo(im,i,t,alpha){
+    cx.globalAlpha=alpha;
+    var cs=Math.max(W/im.width,H/im.height);
+    if(blurOk)cx.filter="blur(18px) brightness(0.55)";
+    cx.drawImage(im,(W-im.width*cs)/2,(H-im.height*cs)/2,im.width*cs,im.height*cs);
+    if(blurOk)cx.filter="none";else{cx.fillStyle="rgba(0,0,0,.55)";cx.fillRect(0,0,W,H);}
+    var s0=Math.min(W/im.width,(H*0.6)/im.height),z=(i%2?1.1-0.1*t:1+0.1*t),dw=im.width*s0*z,dh=im.height*s0*z,px=(i%2?1:-1)*(t-0.5)*18;
+    cx.drawImage(im,W/2-dw/2+px,H*0.4-dh/2,dw,dh);
+    cx.globalAlpha=1;
+  }
+  function overlay(t){
+    var g=cx.createLinearGradient(0,H*0.62,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.85)");cx.fillStyle=g;cx.fillRect(0,H*0.62,W,H*0.38);
+    cx.textAlign="left";cx.fillStyle="#fff";cx.font="700 26px sans-serif";cx.fillText("Ma boutique",28,56);
+    cx.fillStyle="#FFB703";cx.fillRect(0,0,W,8);
+    cx.fillStyle="#fff";cx.font="700 40px sans-serif";var y=H*0.74;
+    wrap(meta.title,W-56,2).forEach(function(l){cx.fillText(l,28,y);y+=48;});
+    cx.font="800 46px sans-serif";var pw=cx.measureText(meta.price).width+44;
+    cx.fillStyle="#FFB703";cx.beginPath();if(cx.roundRect)cx.roundRect(28,y+6,pw,68,34);else cx.rect(28,y+6,pw,68);cx.fill();
+    cx.fillStyle="#0F2A43";cx.fillText(meta.price,50,y+54);
+    cx.fillStyle="rgba(255,255,255,.85)";cx.font="500 26px sans-serif";
+    cx.fillText(t>total-2200?"Commande sur Ma boutique":[meta.seller,meta.city].filter(Boolean).join(" · ").slice(0,36),28,y+118);
+  }
+  function frame(ms){
+    cx.fillStyle="#000";cx.fillRect(0,0,W,H);
+    for(var i=0;i<n;i++){
+      var st=i*(seg-FADE),en=st+seg;if(ms<st||ms>en)continue;
+      var t=(ms-st)/seg,a=1;
+      if(i>0&&ms<st+FADE)a=(ms-st)/FADE;
+      photo(imgs[i],i,t,a);
+    }
+    overlay(ms);
+  }
+  var stream=cv.captureStream(30),mimes=["video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm","video/mp4"],mt="";
+  for(var k=0;k<mimes.length;k++){if(MediaRecorder.isTypeSupported(mimes[k])){mt=mimes[k];break;}}
+  if(!mt)throw new Error("video_unsupported");
+  var rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:800000}),chunks=[];
+  rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+  var stopped=new Promise(function(res){rec.onstop=res;}),t0=Date.now();
+  rec.start(500);
+  await new Promise(function(done){
+    (function loop(){var ms=Date.now()-t0;frame(Math.min(ms,total));if(onProg)onProg(Math.min(1,ms/total));if(ms>=total){try{rec.stop();}catch(e){}done();return;}setTimeout(loop,33);})();
+  });
+  await stopped;
+  var out=new Blob(chunks,{type:mt.split(";")[0]});
+  if(out.size<1000)throw new Error("video_unreadable");
+  if(out.size>9961472)throw new Error("video_too_big");
+  return out;
+}
 function videoOk(u){
   var ov=ownVideo(u);if(ov)return ov;
   u=String(u||"").trim();if(!u||u.length>300)return "";
@@ -1837,14 +1896,19 @@ async function showForm(id,rid){
   h+='<div id="fsw">'+field("fs","Tailles ou pointures (facultatif)","text",'maxlength="60" value="'+esc(p?p.sizes:"")+'" placeholder="Ex. S, M, L ou 38 à 44"')+'</div>';
   h+='<div id="fzw" hidden>'+field("fz","Où te déplaces-tu ? (communes)","text",'maxlength="80" value="'+esc(p?p.zone:"")+'" placeholder="Ex. Gombe, Kintambo, Lemba"',"Indique un prix fixe : le client sait ce qu'il paiera avant de te contacter.")+'</div>';
   h+=field("fv","Lien d'une vidéo TikTok ou YouTube (facultatif)","url",'maxlength="300" inputmode="url" placeholder="https://www.tiktok.com/…" value="'+esc(p&&!ownVideo(p.video)?p.video:"")+'"',"Colle le lien de ta vidéo : YouTube et TikTok se lisent directement dans ton produit.");
-  h+='<div class="field"><label for="fvf">Ou envoie ta propre vidéo (20 secondes au maximum)</label><input id="fvf" type="file" accept="video/*"><small class="hint" id="fvs"></small><button class="btn alt sm" type="button" id="fvx" hidden>Retirer ma vidéo</button></div>';
+  h+='<div class="field"><label for="fvf">Ou envoie ta propre vidéo (20 secondes au maximum)</label><input id="fvf" type="file" accept="video/*"><button class="btn alt sm" type="button" id="fvmk" style="margin-top:8px">🎬 Créer une vidéo avec mes photos</button><small class="hint" id="fvs"></small><video id="fvp" controls playsinline hidden style="width:100%;max-height:50vh;margin-top:8px;border-radius:12px;background:#000"></video><button class="btn alt sm" type="button" id="fvx" hidden>Retirer ma vidéo</button></div>';
   h+='<div class="field"><label for="fd">Description (facultatif)</label><textarea id="fd" maxlength="1000" placeholder="État, couleur, matière, livraison…">'+esc(p?p.description:"")+'</textarea></div>';
   h+='<div class="err" id="ferr" role="alert"></div><button class="btn" id="fgo" type="submit">'+(p?"Enregistrer les changements":"Publier le produit")+'</button></form>';
   view.innerHTML=h;
   $("ptitle").focus({preventScroll:true});
   $("back").onclick=function(){history.back();};
   F.vup=p&&ownVideo(p.video)?p.video:"";
-  function paintVup(){$("fvs").textContent=F.vup?"✔ Vidéo prête (elle remplace le lien ci-dessus).":"";$("fvx").hidden=!F.vup;}
+  function paintVup(){$("fvs").textContent=F.vup?"✔ Vidéo prête (elle remplace le lien ci-dessus).":"";$("fvx").hidden=!F.vup;if(!F.vup){var pv=$("fvp");pv.hidden=true;pv.removeAttribute("src");}}
+  async function useVideoBlob(blob){
+    $("fvs").textContent="Envoi de la vidéo…";
+    var u=await API.uploadVideo(blob),old=F.vup;F.vup=u;F.vnew.push(u);dropNew(old);
+    if(F.pvu)URL.revokeObjectURL(F.pvu);F.pvu=URL.createObjectURL(blob);var pv=$("fvp");pv.src=F.pvu;pv.hidden=false;
+  }
   function dropNew(u){if(u&&F.vnew.indexOf(u)>=0){API.dropVideos([u]);F.vnew=F.vnew.filter(function(x){return x!==u;});}}
   paintVup();
   $("fvf").onchange=async function(){
@@ -1852,10 +1916,23 @@ async function showForm(id,rid){
     var err=$("ferr");err.textContent="";$("fvs").textContent="Préparation de la vidéo…";$("fgo").disabled=true;
     try{
       var r=await prepVideo(f,20,function(x){$("fvs").textContent="Compression : "+Math.round(x*100)+" %";});
-      $("fvs").textContent="Envoi de la vidéo…";
-      var u=await API.uploadVideo(r.blob),old=F.vup;F.vup=u;F.vnew.push(u);dropNew(old);
+      await useVideoBlob(r.blob);
     }catch(ex){err.textContent=friendly(ex);}
     $("fgo").disabled=false;paintVup();
+  };
+  $("fvmk").onclick=async function(){
+    var err=$("ferr");err.textContent="";
+    var title=$("ft").value.trim(),price=parseFloat(String($("fpr").value).replace(/\s/g,"").replace(",","."));
+    if(!F.photos.length){err.textContent="Ajoute d'abord tes photos.";return;}
+    if(title.length<2){err.textContent="Écris d'abord le nom du produit.";$("ft").focus();return;}
+    if(!(price>0)){err.textContent="Écris d'abord le prix du produit.";$("fpr").focus();return;}
+    this.disabled=true;$("fgo").disabled=true;
+    try{
+      var pr=(cur&&cur.profile)||{};
+      var blob=await makeSlideshow(F.photos.map(function(x){return x.preview||x.url;}),{title:title,price:money({price:price,currency:$("fcu").value}),seller:pr.name||"",city:pr.city||""},function(x){$("fvs").textContent="Création de la vidéo : "+Math.round(x*100)+" %";});
+      await useVideoBlob(blob);
+    }catch(ex){err.textContent=friendly(ex);}
+    this.disabled=false;$("fgo").disabled=false;paintVup();
   };
   $("fvx").onclick=function(){var old=F.vup;F.vup="";dropNew(old);paintVup();};
   function paintSubs(cur0){
