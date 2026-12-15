@@ -299,7 +299,7 @@ footer{margin:32px 0 0;text-align:center;color:var(--mute);font-size:13px}
 </header>
 <div class="banner" id="banner" hidden></div>
 <main id="view" tabindex="-1"></main>
-<footer class="foot"><a href="#/conditions">Conditions d'utilisation</a><a href="#/confidentialite">Confidentialité</a><span style="opacity:.6;font-size:12px">Version 31</span></footer>
+<footer class="foot"><a href="#/conditions">Conditions d'utilisation</a><a href="#/confidentialite">Confidentialité</a><span style="opacity:.6;font-size:12px">Version 32</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script>
@@ -563,6 +563,7 @@ var Remote={
   async adminData(){
     var st=await http("POST",BASE+"/rest/v1/rpc/admin_stats",{});
     var pr=await http("GET",BASE+"/rest/v1/profiles?select=*&order=created_at.desc&limit=500");
+    try{var pq=await http("GET",BASE+"/rest/v1/profile_private?select=user_id,whatsapp&limit=2000"),pm={};(pq||[]).forEach(function(q){pm[q.user_id]=q.whatsapp;});(pr||[]).forEach(function(x){if(pm[x.id])x.whatsapp=pm[x.id];});}catch(e){}
     var pd=await http("GET",BASE+"/rest/v1/products?select=id,seller_id,title,price,currency,category,status,photos,created_at,featured_until&order=created_at.desc&limit=500");
     var rv=[];try{rv=await http("GET",BASE+"/rest/v1/revenues?select=*&order=paid_at.desc,created_at.desc&limit=500");}catch(e){rv=null;}
     var rp=[];try{rp=await http("GET",BASE+"/rest/v1/reports?select=*,products(title),profiles(name)&order=created_at.desc&limit=200");}catch(e){rp=null;}
@@ -656,7 +657,7 @@ var Remote={
     try{await http("DELETE",BASE+"/storage/v1/object/photos",{prefixes:ps});}catch(e){}
   },
   async signup(f){
-    var j=await http("POST",BASE+"/auth/v1/signup",{email:f.email,password:f.password,data:{name:f.name,whatsapp:f.whatsapp,nuvalk:f.nuvalk,city:f.city}});
+    var j=await http("POST",BASE+"/auth/v1/signup",{email:f.email,password:f.password,data:{name:f.name,whatsapp:f.whatsapp,show_wa:f.show_wa?"true":"false",nuvalk:f.nuvalk,city:f.city}});
     if(j&&j.access_token){saveSession(toSession(j));return{ok:true};}
     return{needsConfirm:true};
   },
@@ -684,11 +685,16 @@ var Remote={
     var rows=await http("GET",BASE+"/rest/v1/profiles?select=*&id=eq."+encodeURIComponent(session.user.id));
     var pr=rows&&rows[0];
     if(!pr){var ins=await http("POST",BASE+"/rest/v1/profiles",{id:session.user.id,name:"Vendeur"},{Prefer:"return=representation"});pr=ins&&ins[0];}
-    return{id:session.user.id,email:session.user.email,profile:pr||{name:"Vendeur",whatsapp:"",nuvalk:"",city:""}};
+    pr=pr||{name:"Vendeur",whatsapp:"",nuvalk:"",city:""};
+    try{var pv=await http("GET",BASE+"/rest/v1/profile_private?select=whatsapp&user_id=eq."+encodeURIComponent(session.user.id));pr.priv_wa=(pv&&pv[0]&&pv[0].whatsapp)||pr.whatsapp||"";}catch(e){pr.priv_wa=pr.whatsapp||"";}
+    return{id:session.user.id,email:session.user.email,profile:pr};
   },
   async saveProfile(patch){
+    patch=Object.assign({},patch);var pw=patch.priv_wa;delete patch.priv_wa;
+    if(pw!==undefined)await http("POST",BASE+"/rest/v1/profile_private?on_conflict=user_id",{user_id:cur.id,whatsapp:pw,updated_at:new Date().toISOString()},{Prefer:"resolution=merge-duplicates,return=minimal"});
     var rows=await http("PATCH",BASE+"/rest/v1/profiles?id=eq."+encodeURIComponent(cur.id),patch,{Prefer:"return=representation"});
-    return rows&&rows[0];
+    var r=rows&&rows[0];if(r&&pw!==undefined)r.priv_wa=pw;
+    return r;
   }
 };
 
@@ -845,7 +851,7 @@ var Demo={
   async favIds(){if(!cur)return [];var d=dload();return (d.favs||[]).filter(function(x){return x.user===cur.id;}).map(function(x){return{product_id:x.product,price_at_save:x.price,currency:x.currency};});},
   async favToggle(id,on){if(!cur)throw new Error("not_authenticated");var d=dload();d.favs=d.favs||[];var p=d.products.filter(function(x){return x.id===id;})[0];d.favs=d.favs.filter(function(x){return !(x.user===cur.id&&x.product===id);});if(on){if(!p||p.status!=="active")throw new Error("product_unavailable");if(p.seller_id===cur.id)throw new Error("own_product");d.favs.push({user:cur.id,product:id,price:p.price,currency:p.currency||"FC"});}dsave(d);},
   async favProducts(){var d=dload(),f=await API.favIds(),out=[];f.forEach(function(x){var p=d.products.filter(function(y){return y.id===x.product_id&&y.status==="active";})[0];if(p){var n=dnorm(d,p);n._saved=Number(x.price_at_save)||0;n._scur=x.currency;out.push(n);}});return out;},
-  async requests(){var d=dload(),W=14*864e5;return (d.requests||[]).filter(function(r){return r.status==="open"&&Date.now()-new Date(r.created_at).getTime()<W;}).sort(function(a,b){return a.created_at<b.created_at?1:-1;}).map(function(r){var u=d.users.filter(function(x){return x.id===r.user_id;})[0],pr=(u&&u.profile)||{};return{id:r.id,user_id:r.user_id,title:r.title,budget:r.budget,city:r.city,note:r.note,created_at:r.created_at,name:pr.name||"",avatar:pr.avatar||"",whatsapp:r.show_wa?(pr.whatsapp||""):"",mine:!!(cur&&r.user_id===cur.id)};});},
+  async requests(){var d=dload(),W=14*864e5;return (d.requests||[]).filter(function(r){return r.status==="open"&&Date.now()-new Date(r.created_at).getTime()<W;}).sort(function(a,b){return a.created_at<b.created_at?1:-1;}).map(function(r){var u=d.users.filter(function(x){return x.id===r.user_id;})[0],pr=(u&&u.profile)||{};return{id:r.id,user_id:r.user_id,title:r.title,budget:r.budget,city:r.city,note:r.note,created_at:r.created_at,name:pr.name||"",avatar:pr.avatar||"",whatsapp:r.show_wa?(pr.priv_wa||pr.whatsapp||""):"",mine:!!(cur&&r.user_id===cur.id)};});},
   async requestCreate(o){if(!cur)throw new Error("not_authenticated");var d=dload();d.requests=d.requests||[];if(String(o.title||"").trim().length<3)throw new Error("bad_title");if(d.requests.filter(function(r){return r.user_id===cur.id&&r.status==="open";}).length>=3)throw new Error("too_many_requests");var id="rq"+Date.now();d.requests.push({id:id,user_id:cur.id,title:o.title.trim().slice(0,80),budget:(o.budget||"").slice(0,30),city:(o.city||"").slice(0,40),note:(o.note||"").slice(0,300),show_wa:!!o.show_wa,status:"open",created_at:new Date().toISOString()});dsave(d);return id;},
   async requestClose(id){var d=dload();(d.requests||[]).forEach(function(r){if(r.id===id&&cur&&r.user_id===cur.id)r.status="closed";});dsave(d);},
   async topSellersCity(c){var l=await API.topSellers();var k=String(c||"").trim().toLowerCase();return l.filter(function(x){return String(x.city||"").trim().toLowerCase()===k;});},
@@ -889,7 +895,7 @@ var Demo={
   async signup(f){
     var d=dload();
     if(d.users.some(function(u){return u.email&&u.email.toLowerCase()===f.email.toLowerCase();}))throw new Error("User already registered");
-    var u={id:"u"+Date.now(),email:f.email,pass:f.password,created:new Date().toISOString(),profile:{name:f.name,whatsapp:f.whatsapp,nuvalk:f.nuvalk,city:f.city}};
+    var u={id:"u"+Date.now(),email:f.email,pass:f.password,created:new Date().toISOString(),profile:{name:f.name,whatsapp:f.show_wa?f.whatsapp:"",priv_wa:f.whatsapp,nuvalk:f.nuvalk,city:f.city}};
     d.users.push(u);dsave(d);saveSession({demo:true,user:{id:u.id,email:u.email}});return{ok:true};
   },
   async login(email,password){
@@ -1248,8 +1254,8 @@ function shareProduct(p){
 var SSEEN={},STORIES=[],SVIEWED={};
 try{SSEEN=JSON.parse(localStorage.getItem("mb-seen")||"{}")||{};}catch(e){SSEEN={};}
 function saveSeen(){try{var k=Object.keys(SSEEN);if(k.length>300)k.slice(0,k.length-300).forEach(function(x){delete SSEEN[x];});localStorage.setItem("mb-seen",JSON.stringify(SSEEN));}catch(e){}}
-function ago(ts){var m=Math.max(0,Math.round((Date.now()-new Date(ts).getTime())/6e4));if(m<2)return "à l'instant";if(m<60)return "il y a "+m+" min";return "il y a "+Math.round(m/60)+" h";}
-function leftTxt(ts){var m=Math.round((new Date(ts).getTime()-Date.now())/6e4);if(m<=0)return "expirée";if(m<60)return "expire dans "+m+" min";return "expire dans "+Math.round(m/60)+" h";}
+function ago(ts){var m=Math.max(0,Math.round((Date.now()-new Date(ts).getTime())/6e4));if(m<2)return "à l'instant";if(m<60)return "il y a "+m+" min";var h=Math.floor(m/60);if(h<24)return "il y a "+h+" h";return "il y a "+Math.floor(h/24)+"j";}
+function leftTxt(ts){var m=Math.round((new Date(ts).getTime()-Date.now())/6e4);if(m<=0)return "expirée";if(m<60)return "expire dans "+m+" min";var h=Math.round(m/60);if(h>=48)return "expire dans "+Math.floor(h/24)+"j";return "expire dans "+h+" h";}
 async function loadStories(){
   if(!$("strow"))return;
   var list=[];try{list=await API.stories();}catch(e){return;}
@@ -1539,7 +1545,7 @@ async function showSeller(id,rid){
   h+='<div class="seller">'+avHtml(sel,64)+'<h1 tabindex="-1" id="ptitle" style="margin:6px 0 0">'+esc(sel.name||"Vendeur")+'</h1>'+vfLine(sel)+(sel.rcount?'<div class="meta" id="rtl">'+ratingTxt(sel)+'</div>':'<div class="meta" id="rtl"></div>')+(sel.city?'<div class="meta">'+esc(sel.city)+'</div>':'')+'<div class="meta"><span class="fcnt" data-fc="'+esc(id)+'">'+folTxt(sel.followers||0)+'</span></div>'+payHtml(sel.payments)+'</div>';
   h+=achHtml({products:L.items.length,followers:sel.followers||0,likes:L.items.reduce(function(a,x){return a+(x.likes||0);},0),verified:sel.verified},false);
   h+='<div class="orow" style="margin-top:12px">'+(ownS?'':'<button class="btn alt fw'+(FOLLOWS[id]?' on':'')+'" data-fw="'+esc(id)+'" aria-pressed="'+(FOLLOWS[id]?'true':'false')+'">'+(FOLLOWS[id]?'✓ Abonné':'＋ Suivre')+'</button>')+'<button class="btn alt" id="shs">Partager</button></div>';
-  if(!ownS)h+='<button class="btn" data-msg="'+esc(id)+'" style="max-width:260px;font-weight:800">💬 Écrire au vendeur</button>';
+  if(!ownS)h+='<button class="btn" data-msg="'+esc(id)+'" style="max-width:260px;font-weight:800">💬 Écrire au vendeur</button>'+(num?' <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/'+num+'" style="max-width:140px;display:inline-block">WhatsApp</a>':'');
   if(!ownS)h+='<div style="text-align:center"><button class="link" style="background:none;border:0;font:inherit;min-height:44px;cursor:pointer" data-rpk="seller" data-rpt="'+esc(id)+'">Signaler ce vendeur</button></div>';
   h+='<div id="rv"></div><h2>Produits en vente</h2><div id="sg" class="grid"></div><div id="sm"></div>';
   view.innerHTML=h;
@@ -1580,7 +1586,7 @@ async function showDetail(id,rid){
   if(own){h+='<a class="btn alt" href="#/modifier/'+encodeURIComponent(p.id)+'">Modifier mon produit</a>';}
   else if(p.status==="sold"){h+='<p class="note">Ce produit est vendu.</p>';}
   else{
-    bar='<div class="order" id="order"><div class="in"><div class="ot"><span>Intéressé par ce produit ?</span><span>'+esc(money(p))+'</span></div><div class="orow"><button class="btn" id="msgbtn" data-msg="'+esc(s.id||"")+'" data-mp="'+esc(p.id)+'" style="font-weight:800;font-size:1.1rem">💬 Écrire au vendeur</button></div></div></div>';
+    bar='<div class="order" id="order"><div class="in"><div class="ot"><span>Intéressé par ce produit ?</span><span>'+esc(money(p))+'</span></div><div class="orow"><button class="btn" id="msgbtn" data-msg="'+esc(s.id||"")+'" data-mp="'+esc(p.id)+'" style="font-weight:800;font-size:1.1rem">💬 Écrire au vendeur</button>'+(num?'<a class="btn alt" id="wabtn" target="_blank" rel="noopener" href="https://wa.me/'+num+'" style="max-width:120px">WhatsApp</a>':'')+'</div></div></div>';
   }
   LCOUNT[p.id]=p.likes||0;
   CURP=p;var isFav=false,ownP=!!(cur&&p.seller&&p.seller.id===cur.id);
@@ -1654,9 +1660,10 @@ function renderAuth(mode){
   h+=field("fp","Mot de passe","password",'autocomplete="'+(login?"current-password":"new-password")+'"',login?"":"6 caractères minimum.");
   if(!login){
     h+=field("fw","Numéro WhatsApp (facultatif)","tel",'autocomplete="tel" inputmode="tel" maxlength="20" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.");
+    h+='<label class="chk" style="display:flex;gap:8px;align-items:center;margin:-4px 0 12px;font-size:14px"><input type="checkbox" id="fsw" style="width:20px;height:20px"> Afficher mon numéro aux acheteurs</label>';
     h+=field("fv","Nom d'utilisateur Nuvalk (facultatif)","text",'autocapitalize="none" maxlength="40" placeholder="@toi"');
     h+=cityField("fc","");
-    h+='<p class="note">Ton nom, ta ville, ton WhatsApp et ton nom Nuvalk seront visibles par tous les acheteurs. Les acheteurs t\'écrivent d\'abord dans « Mes messages ».</p>';
+    h+='<p class="note">Ton nom, ta ville et ton nom Nuvalk seront visibles par tous les acheteurs. Ton numéro reste caché sauf si tu coches la case. Les acheteurs t\'écrivent d\'abord dans « Mes messages ».</p>';
   }
   if(!login)h+='<p class="note">En créant un compte, tu acceptes les <a class="lnk" href="#/conditions">conditions d\'utilisation</a> et la <a class="lnk" href="#/confidentialite">politique de confidentialité</a>.</p>';
   h+='<div class="err" id="ferr" role="alert"></div><button class="btn" id="fgo" type="submit">'+(login?"Se connecter":"Créer mon compte")+'</button></form>';
@@ -1673,7 +1680,7 @@ function renderAuth(mode){
     var f={email:email,password:pw};
     if(!login){
       f.name=$("fn").value.trim();f.nuvalk=nvName($("fv").value);f.city=getCity("fc");
-      var raw=$("fw").value.trim();f.whatsapp=raw?waNum(raw):"";
+      var raw=$("fw").value.trim();f.whatsapp=raw?waNum(raw):"";f.show_wa=!!$("fsw").checked&&!!f.whatsapp;
       if(f.name.length<2){err.textContent="Écris le nom qui sera affiché (2 lettres minimum).";$("fn").focus();return;}
       if(raw&&!f.whatsapp){err.textContent="Numéro WhatsApp invalide. Écris-le avec l'indicatif, par exemple +243 812 345 678.";$("fw").focus();return;}
     }
@@ -1805,7 +1812,7 @@ async function showAccount(rid){
     var im=safeUrl(p.photos&&p.photos[0]);
     return '<div class="mine"><a href="#/p/'+encodeURIComponent(p.id)+'">'+(im?'<img src="'+im+'" alt="">':'<div class="thumb"></div>')+'</a><div class="t"><b>'+esc(p.title)+'</b><div class="meta">'+esc(money(p))+' · <span class="st'+(p.status==="sold"?' sold':'')+'">'+(p.status==="sold"?"Vendu":"En vente")+'</span>'+(isFeat(p)?' <span class="tag">À la une</span>':'')+'</div><div class="acts"><a class="btn alt sm" href="#/modifier/'+encodeURIComponent(p.id)+'">Modifier</a><button class="btn alt sm" data-tg="'+esc(p.id)+'" data-s="'+p.status+'">'+(p.status==="sold"?"Remettre en vente":"Marquer vendu")+'</button><button class="btn alt sm" data-rm="'+esc(p.id)+'">Supprimer</button></div></div></div>';
   }).join(""):'<p class="note">Tu n\'as pas encore de produit en vente.</p>';
-  h+='<h2>Mon profil de vendeur</h2><form id="pf" novalidate>'+field("pn","Nom affiché","text",'maxlength="60" value="'+esc(pr.name||"")+'"')+field("pw","Numéro WhatsApp (facultatif)","tel",'inputmode="tel" maxlength="20" value="'+esc(pr.whatsapp||"")+'" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.")+field("pv","Nom d'utilisateur Nuvalk","text",'autocapitalize="none" maxlength="40" value="'+esc(pr.nuvalk||"")+'" placeholder="@toi"')+cityField("pc",pr.city)+payField(pr.payments)+'<div class="err" id="perr" role="alert"></div><button class="btn alt" type="submit">Enregistrer mon profil</button></form>';
+  h+='<h2>Mon profil de vendeur</h2><form id="pf" novalidate>'+field("pn","Nom affiché","text",'maxlength="60" value="'+esc(pr.name||"")+'"')+field("pw","Numéro WhatsApp (facultatif)","tel",'inputmode="tel" maxlength="20" value="'+esc(pr.priv_wa||pr.whatsapp||"")+'" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.")+'<label style="display:flex;gap:8px;align-items:center;margin:-4px 0 12px;font-size:14px"><input type="checkbox" id="psw" style="width:20px;height:20px"'+(pr.whatsapp?' checked':'')+'> Afficher mon numéro aux acheteurs</label><p class="note" style="margin:-6px 0 12px">Décoché : personne ne voit ton numéro, les acheteurs t\'écrivent dans la messagerie.</p>'+field("pv","Nom d'utilisateur Nuvalk","text",'autocapitalize="none" maxlength="40" value="'+esc(pr.nuvalk||"")+'" placeholder="@toi"')+cityField("pc",pr.city)+payField(pr.payments)+'<div class="err" id="perr" role="alert"></div><button class="btn alt" type="submit">Enregistrer mon profil</button></form>';
   h+='<h2>Mes badges</h2>'+achHtml({products:list.length,followers:pr.followers||0,likes:list.reduce(function(a,x){return a+(x.likes||0);},0),verified:vOk(pr.verified,pr.verified_until)||pr.founder},true);
   h+='<h2>Défi de la semaine</h2><div id="chalbox"><p class="note">Chargement…</p></div>';
   h+='<h2>Notifications</h2><div id="pushbox"></div>';
@@ -1880,7 +1887,8 @@ async function showAccount(rid){
     var name=$("pn").value.trim(),raw=$("pw").value.trim(),w=raw?waNum(raw):"",nvv=nvName($("pv").value);
     if(name.length<2){err.textContent="Écris le nom affiché (2 lettres minimum).";return;}
     if(raw&&!w){err.textContent="Numéro WhatsApp invalide. Écris-le avec l'indicatif, par exemple +243 812 345 678.";return;}
-    try{var np=await API.saveProfile({name:name,whatsapp:w,nuvalk:nvv,city:getCity("pc"),payments:getPay()});if(np)cur.profile=np;S.loaded=false;toast("Profil enregistré.");}
+    if($("psw").checked&&!w){err.textContent="Écris ton numéro pour l'afficher, ou décoche la case.";return;}
+    try{var np=await API.saveProfile({name:name,whatsapp:($("psw").checked?w:""),priv_wa:w,nuvalk:nvv,city:getCity("pc"),payments:getPay()});if(np)cur.profile=np;S.loaded=false;toast("Profil enregistré.");}
     catch(ex){err.textContent=friendly(ex);}
   };
   $("out").onclick=async function(){await API.logout();cur=null;updateBar();S.loaded=false;toast("Déconnecté.");location.hash="#/";};
@@ -2206,7 +2214,7 @@ function showLegal(kind){
   }else{
     h+='<h1 tabindex="-1" id="ptitle">Confidentialité</h1><p class="note">Dernière mise à jour : novembre 2026.</p>'+
     '<h2>Ce que nous gardons</h2><ul><li><b>Compte vendeur :</b> adresse e-mail, nom affiché, numéro WhatsApp, nom Nuvalk, ville, photo de profil.</li><li><b>Publications :</b> produits, photos, stories, prix.</li><li><b>Moyens de paiement :</b> les numéros que le vendeur choisit d\'afficher.</li><li><b>Statistiques anonymes :</b> un identifiant aléatoire stocké sur ton téléphone sert à compter les visites, les cœurs, les abonnés et les clics « Commander ». Il ne contient ni ton nom ni ton numéro.</li><li><b>Signalements :</b> la raison et l\'identifiant anonyme de l\'appareil.</li></ul>'+
-    '<h2>Ce qui est public</h2><p>Le nom, la ville, la photo, le numéro WhatsApp ou Nuvalk et les moyens de paiement d\'un vendeur, ainsi que ses produits, sont visibles par tous les visiteurs, car c\'est le principe d\'une vitrine. Ton adresse e-mail n\'est jamais affichée.</p>'+
+    '<h2>Ce qui est public</h2><p>Le nom, la ville, la photo, le nom Nuvalk et les moyens de paiement d\'un vendeur, ainsi que son numéro WhatsApp seulement s\'il a choisi de l\'afficher, ainsi que ses produits, sont visibles par tous les visiteurs, car c\'est le principe d\'une vitrine. Ton adresse e-mail n\'est jamais affichée.</p>'+
     '<h2>Où sont les données</h2><p>Elles sont hébergées chez Supabase. Nous ne vendons pas tes données et nous ne les partageons pas avec des publicitaires.</p>'+
     '<h2>Tes droits</h2><p>Tu peux modifier ton profil et supprimer tes produits depuis « Mon espace ». Pour supprimer ton compte et tes données, contacte-nous : '+contactLine()+'.</p>';
   }
