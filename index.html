@@ -299,7 +299,7 @@ footer{margin:32px 0 0;text-align:center;color:var(--mute);font-size:13px}
 </header>
 <div class="banner" id="banner" hidden></div>
 <main id="view" tabindex="-1"></main>
-<footer class="foot"><a href="#/conditions">Conditions d'utilisation</a><a href="#/confidentialite">Confidentialité</a><span style="opacity:.6;font-size:12px">Version 32</span></footer>
+<footer class="foot"><a href="#/conditions">Conditions d'utilisation</a><a href="#/confidentialite">Confidentialité</a><span style="opacity:.6;font-size:12px">Version 33</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script>
@@ -352,7 +352,7 @@ function payHtml(v){
   PAY.forEach(function(p){
     if(!(p[0] in m))return;
     var n=m[p[0]];
-    rows.push(n?'<div class="payl"><span>'+esc(p[1])+' : <b>'+esc(n)+'</b></span><button class="cp" type="button" data-copy="'+esc(n)+'" data-pay="'+p[0]+'">Copier</button></div>':'<div class="payl"><span>'+esc(p[1])+'</span></div>');
+    rows.push(n?'<div class="payl"><span>'+esc(p[1])+' : <b>'+esc(n)+'</b></span><button class="cp" type="button" data-copy="'+esc(n)+'" data-pay="'+p[0]+'">Copier</button></div>':'<div class="payl"><span>'+esc(p[1])+(MOBILE.indexOf(p[0])>=0?' <small>(numéro donné par message)</small>':'')+'</span></div>');
   });
   return rows.length?'<div class="meta"><b>Paiement accepté :</b></div>'+rows.join("")+'<div class="meta">Vérifie le nom du titulaire avant d\'envoyer de l\'argent.</div>':"";
 }
@@ -563,7 +563,7 @@ var Remote={
   async adminData(){
     var st=await http("POST",BASE+"/rest/v1/rpc/admin_stats",{});
     var pr=await http("GET",BASE+"/rest/v1/profiles?select=*&order=created_at.desc&limit=500");
-    try{var pq=await http("GET",BASE+"/rest/v1/profile_private?select=user_id,whatsapp&limit=2000"),pm={};(pq||[]).forEach(function(q){pm[q.user_id]=q.whatsapp;});(pr||[]).forEach(function(x){if(pm[x.id])x.whatsapp=pm[x.id];});}catch(e){}
+    try{var pq=await http("GET",BASE+"/rest/v1/profile_private?select=user_id,whatsapp,payments&limit=2000"),pm={},pm2={};(pq||[]).forEach(function(q){pm[q.user_id]=q.whatsapp;});(pq||[]).forEach(function(q){if(q.payments)pm2[q.user_id]=q.payments;});(pr||[]).forEach(function(x){if(pm[x.id])x.whatsapp=pm[x.id];if(pm2[x.id])x.payments=pm2[x.id];});}catch(e){}
     var pd=await http("GET",BASE+"/rest/v1/products?select=id,seller_id,title,price,currency,category,status,photos,created_at,featured_until&order=created_at.desc&limit=500");
     var rv=[];try{rv=await http("GET",BASE+"/rest/v1/revenues?select=*&order=paid_at.desc,created_at.desc&limit=500");}catch(e){rv=null;}
     var rp=[];try{rp=await http("GET",BASE+"/rest/v1/reports?select=*,products(title),profiles(name)&order=created_at.desc&limit=200");}catch(e){rp=null;}
@@ -686,14 +686,14 @@ var Remote={
     var pr=rows&&rows[0];
     if(!pr){var ins=await http("POST",BASE+"/rest/v1/profiles",{id:session.user.id,name:"Vendeur"},{Prefer:"return=representation"});pr=ins&&ins[0];}
     pr=pr||{name:"Vendeur",whatsapp:"",nuvalk:"",city:""};
-    try{var pv=await http("GET",BASE+"/rest/v1/profile_private?select=whatsapp&user_id=eq."+encodeURIComponent(session.user.id));pr.priv_wa=(pv&&pv[0]&&pv[0].whatsapp)||pr.whatsapp||"";}catch(e){pr.priv_wa=pr.whatsapp||"";}
+    try{var pv=await http("GET",BASE+"/rest/v1/profile_private?select=whatsapp,payments&user_id=eq."+encodeURIComponent(session.user.id));pr.priv_wa=(pv&&pv[0]&&pv[0].whatsapp)||pr.whatsapp||"";pr.priv_pay=(pv&&pv[0]&&pv[0].payments)||pr.payments||"";}catch(e){pr.priv_wa=pr.whatsapp||"";pr.priv_pay=pr.payments||"";}
     return{id:session.user.id,email:session.user.email,profile:pr};
   },
   async saveProfile(patch){
-    patch=Object.assign({},patch);var pw=patch.priv_wa;delete patch.priv_wa;
-    if(pw!==undefined)await http("POST",BASE+"/rest/v1/profile_private?on_conflict=user_id",{user_id:cur.id,whatsapp:pw,updated_at:new Date().toISOString()},{Prefer:"resolution=merge-duplicates,return=minimal"});
+    patch=Object.assign({},patch);var pw=patch.priv_wa,pp=patch.priv_pay;delete patch.priv_wa;delete patch.priv_pay;
+    if(pw!==undefined)await http("POST",BASE+"/rest/v1/profile_private?on_conflict=user_id",{user_id:cur.id,whatsapp:pw,payments:pp===undefined?"":pp,updated_at:new Date().toISOString()},{Prefer:"resolution=merge-duplicates,return=minimal"});
     var rows=await http("PATCH",BASE+"/rest/v1/profiles?id=eq."+encodeURIComponent(cur.id),patch,{Prefer:"return=representation"});
-    var r=rows&&rows[0];if(r&&pw!==undefined)r.priv_wa=pw;
+    var r=rows&&rows[0];if(r&&pw!==undefined){r.priv_wa=pw;r.priv_pay=pp;}
     return r;
   }
 };
@@ -1648,6 +1648,7 @@ function payField(val){
   }).join("")+'</div><small>Écris le numéro qui reçoit l\'argent. Si tu laisses vide, tu donneras le numéro en discutant avec l\'acheteur.</small></div>';
 }
 function wirePay(){Array.prototype.forEach.call(view.querySelectorAll('input[name="pay"]'),function(i){i.onchange=function(){var n=i.closest(".payrow").querySelector(".pnum");if(n){n.hidden=!i.checked;if(i.checked)n.focus();}};});}
+function stripPay(v){return String(v||"").split(",").map(function(x){return x.split(":")[0];}).filter(Boolean).join(",");}
 function getPay(){return Array.prototype.map.call(view.querySelectorAll('input[name="pay"]:checked'),function(i){var n=i.closest(".payrow").querySelector(".pnum"),v=n?n.value.replace(/[^0-9+]/g,"").slice(0,15):"";return i.value+(v?":"+v:"");}).join(",");}
 function field(id,label,type,extra,hint){return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" '+(extra||"")+'>'+(hint?'<small>'+hint+'</small>':'')+'</div>';}
 function renderAuth(mode){
@@ -1812,7 +1813,7 @@ async function showAccount(rid){
     var im=safeUrl(p.photos&&p.photos[0]);
     return '<div class="mine"><a href="#/p/'+encodeURIComponent(p.id)+'">'+(im?'<img src="'+im+'" alt="">':'<div class="thumb"></div>')+'</a><div class="t"><b>'+esc(p.title)+'</b><div class="meta">'+esc(money(p))+' · <span class="st'+(p.status==="sold"?' sold':'')+'">'+(p.status==="sold"?"Vendu":"En vente")+'</span>'+(isFeat(p)?' <span class="tag">À la une</span>':'')+'</div><div class="acts"><a class="btn alt sm" href="#/modifier/'+encodeURIComponent(p.id)+'">Modifier</a><button class="btn alt sm" data-tg="'+esc(p.id)+'" data-s="'+p.status+'">'+(p.status==="sold"?"Remettre en vente":"Marquer vendu")+'</button><button class="btn alt sm" data-rm="'+esc(p.id)+'">Supprimer</button></div></div></div>';
   }).join(""):'<p class="note">Tu n\'as pas encore de produit en vente.</p>';
-  h+='<h2>Mon profil de vendeur</h2><form id="pf" novalidate>'+field("pn","Nom affiché","text",'maxlength="60" value="'+esc(pr.name||"")+'"')+field("pw","Numéro WhatsApp (facultatif)","tel",'inputmode="tel" maxlength="20" value="'+esc(pr.priv_wa||pr.whatsapp||"")+'" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.")+'<label style="display:flex;gap:8px;align-items:center;margin:-4px 0 12px;font-size:14px"><input type="checkbox" id="psw" style="width:20px;height:20px"'+(pr.whatsapp?' checked':'')+'> Afficher mon numéro aux acheteurs</label><p class="note" style="margin:-6px 0 12px">Décoché : personne ne voit ton numéro, les acheteurs t\'écrivent dans la messagerie.</p>'+field("pv","Nom d'utilisateur Nuvalk","text",'autocapitalize="none" maxlength="40" value="'+esc(pr.nuvalk||"")+'" placeholder="@toi"')+cityField("pc",pr.city)+payField(pr.payments)+'<div class="err" id="perr" role="alert"></div><button class="btn alt" type="submit">Enregistrer mon profil</button></form>';
+  h+='<h2>Mon profil de vendeur</h2><form id="pf" novalidate>'+field("pn","Nom affiché","text",'maxlength="60" value="'+esc(pr.name||"")+'"')+field("pw","Numéro WhatsApp (facultatif)","tel",'inputmode="tel" maxlength="20" value="'+esc(pr.priv_wa||pr.whatsapp||"")+'" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.")+'<label style="display:flex;gap:8px;align-items:center;margin:-4px 0 12px;font-size:14px"><input type="checkbox" id="psw" style="width:20px;height:20px"'+(pr.whatsapp?' checked':'')+'> Afficher mon numéro aux acheteurs</label><p class="note" style="margin:-6px 0 12px">Décoché : personne ne voit ton numéro, les acheteurs t\'écrivent dans la messagerie.</p>'+field("pv","Nom d'utilisateur Nuvalk","text",'autocapitalize="none" maxlength="40" value="'+esc(pr.nuvalk||"")+'" placeholder="@toi"')+cityField("pc",pr.city)+payField(pr.priv_pay||pr.payments)+'<label style="display:flex;gap:8px;align-items:center;margin:-4px 0 12px;font-size:14px"><input type="checkbox" id="ppw" style="width:20px;height:20px"'+(/:\d/.test(pr.payments||"")?' checked':'')+'> Afficher mes numéros de paiement aux acheteurs</label><p class="note" style="margin:-6px 0 12px">Décoché : les acheteurs voient seulement le nom du moyen (ex. Airtel Money) et te demandent le numéro par message.</p><div class="err" id="perr" role="alert"></div><button class="btn alt" type="submit">Enregistrer mon profil</button></form>';
   h+='<h2>Mes badges</h2>'+achHtml({products:list.length,followers:pr.followers||0,likes:list.reduce(function(a,x){return a+(x.likes||0);},0),verified:vOk(pr.verified,pr.verified_until)||pr.founder},true);
   h+='<h2>Défi de la semaine</h2><div id="chalbox"><p class="note">Chargement…</p></div>';
   h+='<h2>Notifications</h2><div id="pushbox"></div>';
@@ -1888,7 +1889,7 @@ async function showAccount(rid){
     if(name.length<2){err.textContent="Écris le nom affiché (2 lettres minimum).";return;}
     if(raw&&!w){err.textContent="Numéro WhatsApp invalide. Écris-le avec l'indicatif, par exemple +243 812 345 678.";return;}
     if($("psw").checked&&!w){err.textContent="Écris ton numéro pour l'afficher, ou décoche la case.";return;}
-    try{var np=await API.saveProfile({name:name,whatsapp:($("psw").checked?w:""),priv_wa:w,nuvalk:nvv,city:getCity("pc"),payments:getPay()});if(np)cur.profile=np;S.loaded=false;toast("Profil enregistré.");}
+    var fullPay=getPay();try{var np=await API.saveProfile({name:name,whatsapp:($("psw").checked?w:""),priv_wa:w,nuvalk:nvv,city:getCity("pc"),payments:($("ppw").checked?fullPay:stripPay(fullPay)),priv_pay:fullPay});if(np)cur.profile=np;S.loaded=false;toast("Profil enregistré.");}
     catch(ex){err.textContent=friendly(ex);}
   };
   $("out").onclick=async function(){await API.logout();cur=null;updateBar();S.loaded=false;toast("Déconnecté.");location.hash="#/";};
