@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ma boutique – vitrine</title>
-<meta name="description" content="Habits, chaussures, sacs et beauté : trouve un produit et commande sur WhatsApp ou Nuvalk.">
+<meta name="description" content="Habits, chaussures, sacs et beauté : trouve un produit et écris directement au vendeur.">
 <meta name="theme-color" content="#FFB703">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -67,6 +67,9 @@ textarea{min-height:96px;resize:vertical}
 .chal{border:1px solid var(--line,#ddd);border-radius:14px;padding:12px;margin:8px 0;background:var(--card,#fff)}
 .pbar{height:10px;border-radius:99px;background:rgba(128,128,128,.25);overflow:hidden;margin:8px 0}
 .pbar b{display:block;height:100%;background:#2e9e5b;border-radius:99px}
+.sbars{display:flex;align-items:flex-end;gap:3px;height:90px;margin:14px 0 4px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.sbars i{flex:1;min-width:2px;background:#9fb4c8;border-radius:3px 3px 0 0}
+.sbars i.ct{background:#2e9e5b}
 .cchips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
 .cchips button{white-space:nowrap;min-height:40px;border-radius:99px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit;padding:0 14px;font:inherit;cursor:pointer}
 .cchips button.on{background:#2e9e5b;color:#fff;border-color:#2e9e5b}
@@ -296,7 +299,7 @@ footer{margin:32px 0 0;text-align:center;color:var(--mute);font-size:13px}
 </header>
 <div class="banner" id="banner" hidden></div>
 <main id="view" tabindex="-1"></main>
-<footer class="foot"><a href="#/conditions">Conditions d'utilisation</a><a href="#/confidentialite">Confidentialité</a><span style="opacity:.6;font-size:12px">Version 30</span></footer>
+<footer class="foot"><a href="#/conditions">Conditions d'utilisation</a><a href="#/confidentialite">Confidentialité</a><span style="opacity:.6;font-size:12px">Version 31</span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script>
@@ -578,6 +581,7 @@ var Remote={
   async follow(id,on){var r=await http("POST",BASE+"/rest/v1/rpc/set_follow",{p_seller:id,p_device:device(),p_on:!!on});return Number(r);},
   async topSellers(){var r=await http("POST",BASE+"/rest/v1/rpc/top_sellers",{});return Array.isArray(r)?r.map(function(x){x.verified=vOk(x.verified,x.verified_until);return x;}):r;},
   async like(id,on){var r=await http("POST",BASE+"/rest/v1/rpc/set_like",{p_product:id,p_device:device(),p_on:!!on});return Number(r);},
+  async sellerStatsV2(days){return await http("POST",BASE+"/rest/v1/rpc/seller_stats_v2",{p_days:days});},
   async sellerStats(){return await http("POST",BASE+"/rest/v1/rpc/seller_stats",{});},
   async revAdd(r){var rows=await http("POST",BASE+"/rest/v1/revenues",r,{Prefer:"return=representation"});return rows&&rows[0];},
   async revDel(id){await http("DELETE",BASE+"/rest/v1/revenues?id=eq."+encodeURIComponent(id));},
@@ -727,7 +731,7 @@ function dstats(d){
   for(var i=6;i>=0;i--){
     var a=new Date(t0.getTime()-i*864e5),lo=a.getTime(),hi=lo+864e5;
     var inDay=function(e){var t=ms(e);return t>=lo&&t<hi;};
-    daily.push({day:ymd(a),visitors:uniq(kind("visit",inDay)),orders:kind("order_wa",inDay).length+kind("order_nv",inDay).length});
+    daily.push({day:ymd(a),visitors:uniq(kind("visit",inDay)),orders:kind("order_wa",inDay).length+kind("order_nv",inDay).length+kind("order_msg",inDay).length});
   }
   var cat={};d.products.forEach(function(p){if(p.status==="active")cat[p.category]=(cat[p.category]||0)+1;});
   var vw={};kind("view",r7).forEach(function(e){if(e.product_id)vw[e.product_id]=(vw[e.product_id]||0)+1;});
@@ -735,7 +739,7 @@ function dstats(d){
   return{sellers_total:d.users.length,sellers_7d:d.users.filter(function(u){return u.created&&now-new Date(u.created).getTime()<W;}).length,
     products_active:d.products.filter(function(p){return p.status==="active";}).length,products_sold:d.products.filter(function(p){return p.status==="sold";}).length,
     by_category:cat,visitors_today:uniq(kind("visit",function(e){return ms(e)>=t0.getTime();})),visitors_7d:uniq(kind("visit",r7)),
-    views_7d:kind("view",r7).length,orders_wa_7d:kind("order_wa",r7).length,orders_nv_7d:kind("order_nv",r7).length,pay_copy_7d:kind("pay_copy",r7).length,pay_copy_by:(function(){var o={};kind("pay_copy",r7).forEach(function(e){if(e.detail)o[e.detail]=(o[e.detail]||0)+1;});return o;})(),daily:daily,top:top};
+    views_7d:kind("view",r7).length,orders_wa_7d:kind("order_wa",r7).length,orders_nv_7d:kind("order_nv",r7).length,orders_msg_7d:kind("order_msg",r7).length,pay_copy_7d:kind("pay_copy",r7).length,pay_copy_by:(function(){var o={};kind("pay_copy",r7).forEach(function(e){if(e.detail)o[e.detail]=(o[e.detail]||0)+1;});return o;})(),daily:daily,top:top};
 }
 var Demo={
   async list(o){
@@ -783,7 +787,7 @@ var Demo={
       var mine=d.products.filter(function(p){return p.seller_id===u.id&&p.status==="active";});
       if(!mine.length)return null;
       var ids=mine.map(function(p){return p.id;}),sc=0;
-      ev.forEach(function(e){if(ids.indexOf(e.product_id)<0||now-new Date(e.created_at).getTime()>=W)return;if(e.kind==="view")sc+=1;else if(e.kind==="order_wa"||e.kind==="order_nv")sc+=5;});
+      ev.forEach(function(e){if(ids.indexOf(e.product_id)<0||now-new Date(e.created_at).getTime()>=W)return;if(e.kind==="view")sc+=1;else if(e.kind==="order_wa"||e.kind==="order_nv"||e.kind==="order_msg")sc+=5;});
       mine.forEach(function(p){sc+=3*(p.likes||0);});
       var pr=u.profile||{};
       return{id:u.id,name:pr.name||"",city:pr.city||"",verified:vOk(pr.verified,pr.verified_until),vuntil:pr.verified_until||null,founder:!!pr.founder,avatar:pr.avatar||"",followers:pr.followers||0,score:sc};
@@ -792,10 +796,23 @@ var Demo={
     return out.slice(0,10);
   },
   async like(id,on){var d=dload(),p=d.products.filter(function(x){return x.id===id;})[0];if(!p)return 0;p.likes=Math.max(0,(p.likes||0)+(on?1:-1));dsave(d);return p.likes;},
+  async sellerStatsV2(days){
+    var d=dload(),ev=d.events||[],n=days>=30?30:7,now=Date.now(),W=n*864e5,mine=d.products.filter(function(p){return p.seller_id===cur.id;}),ids=mine.map(function(p){return p.id;});
+    var CK=["order_wa","order_nv","order_msg"];
+    function inP(e,ks){return ids.indexOf(e.product_id)>=0&&ks.indexOf(e.kind)>=0;}
+    var daily=[];for(var i=n-1;i>=0;i--){var lo=new Date(new Date().setHours(0,0,0,0)).getTime()-i*864e5,hi=lo+864e5;
+      daily.push({day:new Date(lo).toISOString().slice(0,10),views:ev.filter(function(e){var t=new Date(e.created_at).getTime();return inP(e,["view"])&&t>=lo&&t<hi;}).length,contacts:ev.filter(function(e){var t=new Date(e.created_at).getTime();return inP(e,CK)&&t>=lo&&t<hi;}).length});}
+    var favs=(d.favs||[]);
+    var items=mine.filter(function(p){return p.status==="active";}).map(function(p){var c=function(ks){return ev.filter(function(e){return e.product_id===p.id&&ks.indexOf(e.kind)>=0&&now-new Date(e.created_at).getTime()<W;}).length;};return{id:p.id,title:p.title,likes:p.likes||0,views:c(["view"]),contacts:c(CK),favs:favs.filter(function(f){return f.product===p.id;}).length};}).sort(function(a,b){return b.views-a.views||b.likes-a.likes;}).slice(0,10);
+    var recent=function(e){return now-new Date(e.created_at).getTime()<W;};
+    return{days:n,views:ev.filter(function(e){return inP(e,["view"])&&recent(e);}).length,contacts:ev.filter(function(e){return inP(e,CK)&&recent(e);}).length,messages_in:0,new_followers:0,
+      followers:((d.users.filter(function(u){return u.id===cur.id;})[0]||{profile:{}}).profile.followers)||0,likes_total:mine.reduce(function(t,p){return t+(p.likes||0);},0),
+      favorites_total:favs.filter(function(f){return ids.indexOf(f.product)>=0;}).length,daily:daily,items:items};
+  },
   async sellerStats(){
     var d=dload(),ev=d.events||[],now=Date.now(),W=7*864e5,mine=d.products.filter(function(p){return p.seller_id===cur.id;});
     function cnt(id,ks){return ev.filter(function(e){return e.product_id===id&&ks.indexOf(e.kind)>=0&&now-new Date(e.created_at).getTime()<W;}).length;}
-    var items=mine.map(function(p){return{id:p.id,title:p.title,likes:p.likes||0,views:cnt(p.id,["view"]),orders:cnt(p.id,["order_wa","order_nv"])};}).sort(function(a,b){return b.views-a.views;}).slice(0,10);
+    var items=mine.map(function(p){return{id:p.id,title:p.title,likes:p.likes||0,views:cnt(p.id,["view"]),orders:cnt(p.id,["order_wa","order_nv","order_msg"])};}).sort(function(a,b){return b.views-a.views;}).slice(0,10);
     var sum=function(k){return items.reduce(function(t,x){return t+x[k];},0);};
     return{followers:((d.users.filter(function(u){return u.id===cur.id;})[0]||{profile:{}}).profile.followers)||0,views_7d:sum("views"),orders_7d:sum("orders"),likes_total:mine.reduce(function(t,p){return t+(p.likes||0);},0),items:items};
   },
@@ -1382,7 +1399,7 @@ function slideHtml(p){
   var imgs=vhtml+(ph.length?ph.map(function(u,i){return '<div class="sim"><img src="'+u+'" alt="'+esc(p.title)+'" draggable="false"'+(i>1?' loading="lazy"':'')+'></div>';}).join(""):(vhtml?'':'<div class="sim"></div>'));
   var snd=ov0?'<button class="sbtn" data-snd="1" aria-label="Son"><span class="h">'+(FEEDSND?'🔊':'🔇')+'</span><span class="n" data-fixed="1">Son</span></button>':'';
   var heart='<button class="sbtn slike'+(LIKES[p.id]?' on':'')+'" data-lk="'+id+'" aria-pressed="'+(LIKES[p.id]?'true':'false')+'" aria-label="J\'aime"><span class="h">♥</span><span class="n">'+(LCOUNT[p.id]||0)+'</span></button>';
-  var cmd=own?'':(num?'<a class="sbtn" data-wa="'+id+'" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent(orderMsg(p))+'"><span class="h">💬</span><span class="n" data-fixed="1">Commander</span></a>':'<a class="sbtn" href="#/p/'+encodeURIComponent(p.id)+'"><span class="h">💬</span><span class="n" data-fixed="1">Commander</span></a>');
+  var cmd=own||!s.id?'':'<button class="sbtn" data-msg="'+esc(s.id)+'" data-mp="'+id+'" aria-label="Écrire au vendeur"><span class="h">💬</span><span class="n" data-fixed="1">Écrire</span></button>';
   var sh='<button class="sbtn" data-sh="'+id+'" aria-label="Partager"><span class="h">↗</span><span class="n" data-fixed="1">Partager</span></button>';
   var vd=vid?(ownVideo(vid)?'':(embedOf(vid))?'<button class="sbtn" data-pv="'+id+'" aria-label="Voir la vidéo"><span class="h">▶</span><span class="n" data-fixed="1">Vidéo</span></button>':'<a class="sbtn" target="_blank" rel="noopener noreferrer" href="'+esc(vid)+'"><span class="h">▶</span><span class="n" data-fixed="1">Vidéo</span></a>'):'';
   return '<section class="slide" data-id="'+id+'" data-own="'+(own?1:0)+'"><div class="sph">'+imgs+'</div>'+(ph.length+(ov0?1:0)>1?'<div class="sdots">'+(ov0?'vidéo + ':'')+ph.length+' photo'+(ph.length>1?'s':'')+' →</div>':'')+'<div class="sgrad"></div><div class="sinfo">'+(isFeat(p)?'<span class="une2">À la une</span>':'')+(isNew(p)?'<span class="une2 nw3">Nouveau</span>':'')+'<b class="stitle">'+esc(p.title)+'</b><div class="sprice">'+esc(money(p))+'</div><div class="sseller">'+sellerHtml(s)+(!own&&s.id?' <button class="sfw'+(FOLLOWS[s.id]?' on':'')+'" data-fw="'+esc(s.id)+'" aria-pressed="'+(FOLLOWS[s.id]?'true':'false')+'">'+(FOLLOWS[s.id]?'✓ Abonné':'＋ Suivre')+'</button>':'')+'</div><a class="sfiche" href="#/p/'+encodeURIComponent(p.id)+'">Voir la fiche →</a></div><div class="sact">'+heart+cmd+sh+snd+vd+'</div></section>';
@@ -1521,8 +1538,8 @@ async function showSeller(id,rid){
   var h='<button class="back" id="back">← Retour</button>';
   h+='<div class="seller">'+avHtml(sel,64)+'<h1 tabindex="-1" id="ptitle" style="margin:6px 0 0">'+esc(sel.name||"Vendeur")+'</h1>'+vfLine(sel)+(sel.rcount?'<div class="meta" id="rtl">'+ratingTxt(sel)+'</div>':'<div class="meta" id="rtl"></div>')+(sel.city?'<div class="meta">'+esc(sel.city)+'</div>':'')+'<div class="meta"><span class="fcnt" data-fc="'+esc(id)+'">'+folTxt(sel.followers||0)+'</span></div>'+payHtml(sel.payments)+'</div>';
   h+=achHtml({products:L.items.length,followers:sel.followers||0,likes:L.items.reduce(function(a,x){return a+(x.likes||0);},0),verified:sel.verified},false);
-  h+='<div class="orow" style="margin-top:12px">'+(num?'<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent("Bonjour "+(sel.name||"")+", j'ai vu votre boutique sur Ma boutique.")+'">WhatsApp</a>':'')+(ownS?'':'<button class="btn alt fw'+(FOLLOWS[id]?' on':'')+'" data-fw="'+esc(id)+'" aria-pressed="'+(FOLLOWS[id]?'true':'false')+'">'+(FOLLOWS[id]?'✓ Abonné':'＋ Suivre')+'</button>')+'<button class="btn alt" id="shs">Partager</button></div>';
-  if(!ownS)h+='<button class="btn alt" data-msg="'+esc(id)+'" style="max-width:260px">💬 Écrire à ce vendeur</button>';
+  h+='<div class="orow" style="margin-top:12px">'+(ownS?'':'<button class="btn alt fw'+(FOLLOWS[id]?' on':'')+'" data-fw="'+esc(id)+'" aria-pressed="'+(FOLLOWS[id]?'true':'false')+'">'+(FOLLOWS[id]?'✓ Abonné':'＋ Suivre')+'</button>')+'<button class="btn alt" id="shs">Partager</button></div>';
+  if(!ownS)h+='<button class="btn" data-msg="'+esc(id)+'" style="max-width:260px;font-weight:800">💬 Écrire au vendeur</button>';
   if(!ownS)h+='<div style="text-align:center"><button class="link" style="background:none;border:0;font:inherit;min-height:44px;cursor:pointer" data-rpk="seller" data-rpt="'+esc(id)+'">Signaler ce vendeur</button></div>';
   h+='<div id="rv"></div><h2>Produits en vente</h2><div id="sg" class="grid"></div><div id="sm"></div>';
   view.innerHTML=h;
@@ -1563,18 +1580,13 @@ async function showDetail(id,rid){
   if(own){h+='<a class="btn alt" href="#/modifier/'+encodeURIComponent(p.id)+'">Modifier mon produit</a>';}
   else if(p.status==="sold"){h+='<p class="note">Ce produit est vendu.</p>';}
   else{
-    var why=!num&&!nv?"Ce vendeur n'a pas encore indiqué de contact.":(!num?"Ce vendeur n'a pas WhatsApp : utilise Nuvalk.":(!nv?"Ce vendeur n'est pas sur Nuvalk : utilise WhatsApp.":""));
-    bar='<div class="order" id="order"><div class="in"><div class="ot"><span>Commander ce produit</span><span>'+esc(money(p))+'</span></div><div class="orow">'+
-      (num?'<a class="btn wa" id="wa" target="_blank" rel="noopener" href="https://wa.me/'+num+'?text='+encodeURIComponent(msg)+'">WhatsApp</a>':'<button class="btn wa" disabled>WhatsApp</button>')+
-      (nv?'<button class="btn" id="nv">Nuvalk</button>':'<button class="btn" disabled>Nuvalk</button>')+
-      '</div>'+(why?'<p class="onote">'+why+'</p>':'')+'</div></div>';
+    bar='<div class="order" id="order"><div class="in"><div class="ot"><span>Intéressé par ce produit ?</span><span>'+esc(money(p))+'</span></div><div class="orow"><button class="btn" id="msgbtn" data-msg="'+esc(s.id||"")+'" data-mp="'+esc(p.id)+'" style="font-weight:800;font-size:1.1rem">💬 Écrire au vendeur</button></div></div></div>';
   }
   LCOUNT[p.id]=p.likes||0;
   CURP=p;var isFav=false,ownP=!!(cur&&p.seller&&p.seller.id===cur.id);
   try{if(cur&&!ownP)isFav=(await API.favIds()).some(function(x){return x.product_id===p.id;});}catch(e){}
   if(!ownP)h+='<button class="btn alt" id="fv" data-fv="'+esc(p.id)+'" data-on="'+(isFav?'1':'0')+'" aria-pressed="'+(isFav?'true':'false')+'">'+(isFav?'🔖 Dans mes favoris':'🔖 Mettre en favori')+'</button>';
   h+='<button class="btn alt lkbtn'+(LIKES[p.id]?' on':'')+'" id="lk" data-lk="'+esc(p.id)+'" aria-pressed="'+(LIKES[p.id]?'true':'false')+'"><span class="h">♥</span> J\'aime <span class="n">'+LCOUNT[p.id]+'</span></button>';
-  if(p.seller&&p.seller.id&&!(cur&&p.seller.id===cur.id))h+='<button class="btn alt" data-msg="'+esc(p.seller.id)+'" data-mp="'+esc(p.id)+'">💬 Écrire au vendeur</button>';
   h+='<button class="btn alt" id="stc" data-stc="1">📲 Carte pour statut WhatsApp</button>';
   if(payOk)h+='<button class="btn" id="paybtn">💳 Payer (TEST : argent fictif)</button>';
   else if(!own&&p.status!=="sold")h+='<button class="btn alt" id="paysoon">💳 Payer en ligne (bientôt)</button>';
@@ -1591,7 +1603,7 @@ async function showDetail(id,rid){
   if(ph.length>1)gal.addEventListener("scroll",function(){var i=Math.round(gal.scrollLeft/gal.clientWidth);$("gcount").textContent=(i+1)+" / "+ph.length;});
   if($("wa"))$("wa").addEventListener("click",function(){track("order_wa",p.id);});
   $("lk").onclick=function(){toggleLike(p.id);};
-  if($("paysoon"))$("paysoon").onclick=function(){toast("Le paiement en ligne arrive bientôt. Pour commander maintenant, utilise WhatsApp ou Nuvalk.");};
+  if($("paysoon"))$("paysoon").onclick=function(){toast("Le paiement en ligne arrive bientôt. Pour commander maintenant, écris au vendeur.");};
   if($("paybtn"))$("paybtn").onclick=async function(){
     var b=this;
     if(b.getAttribute("data-c")!=="1"){b.setAttribute("data-c","1");b.textContent="Confirmer la commande TEST";setTimeout(function(){if(b.isConnected){b.removeAttribute("data-c");b.textContent="💳 Payer (TEST : argent fictif)";}},4000);return;}
@@ -1641,10 +1653,10 @@ function renderAuth(mode){
   h+=field("fe","E-mail","email",'autocomplete="email" inputmode="email"');
   h+=field("fp","Mot de passe","password",'autocomplete="'+(login?"current-password":"new-password")+'"',login?"":"6 caractères minimum.");
   if(!login){
-    h+=field("fw","Numéro WhatsApp","tel",'autocomplete="tel" inputmode="tel" maxlength="20" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.");
+    h+=field("fw","Numéro WhatsApp (facultatif)","tel",'autocomplete="tel" inputmode="tel" maxlength="20" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.");
     h+=field("fv","Nom d'utilisateur Nuvalk (facultatif)","text",'autocapitalize="none" maxlength="40" placeholder="@toi"');
     h+=cityField("fc","");
-    h+='<p class="note">Ton nom, ta ville, ton WhatsApp et ton nom Nuvalk seront visibles par tous les acheteurs. Il te faut au moins un des deux contacts.</p>';
+    h+='<p class="note">Ton nom, ta ville, ton WhatsApp et ton nom Nuvalk seront visibles par tous les acheteurs. Les acheteurs t\'écrivent d\'abord dans « Mes messages ».</p>';
   }
   if(!login)h+='<p class="note">En créant un compte, tu acceptes les <a class="lnk" href="#/conditions">conditions d\'utilisation</a> et la <a class="lnk" href="#/confidentialite">politique de confidentialité</a>.</p>';
   h+='<div class="err" id="ferr" role="alert"></div><button class="btn" id="fgo" type="submit">'+(login?"Se connecter":"Créer mon compte")+'</button></form>';
@@ -1664,7 +1676,6 @@ function renderAuth(mode){
       var raw=$("fw").value.trim();f.whatsapp=raw?waNum(raw):"";
       if(f.name.length<2){err.textContent="Écris le nom qui sera affiché (2 lettres minimum).";$("fn").focus();return;}
       if(raw&&!f.whatsapp){err.textContent="Numéro WhatsApp invalide. Écris-le avec l'indicatif, par exemple +243 812 345 678.";$("fw").focus();return;}
-      if(!f.whatsapp&&!f.nuvalk){err.textContent="Ajoute ton WhatsApp ou ton nom Nuvalk pour que les acheteurs puissent te contacter.";$("fw").focus();return;}
     }
     var btn=$("fgo");btn.disabled=true;btn.textContent="Un instant…";
     try{
@@ -1794,7 +1805,7 @@ async function showAccount(rid){
     var im=safeUrl(p.photos&&p.photos[0]);
     return '<div class="mine"><a href="#/p/'+encodeURIComponent(p.id)+'">'+(im?'<img src="'+im+'" alt="">':'<div class="thumb"></div>')+'</a><div class="t"><b>'+esc(p.title)+'</b><div class="meta">'+esc(money(p))+' · <span class="st'+(p.status==="sold"?' sold':'')+'">'+(p.status==="sold"?"Vendu":"En vente")+'</span>'+(isFeat(p)?' <span class="tag">À la une</span>':'')+'</div><div class="acts"><a class="btn alt sm" href="#/modifier/'+encodeURIComponent(p.id)+'">Modifier</a><button class="btn alt sm" data-tg="'+esc(p.id)+'" data-s="'+p.status+'">'+(p.status==="sold"?"Remettre en vente":"Marquer vendu")+'</button><button class="btn alt sm" data-rm="'+esc(p.id)+'">Supprimer</button></div></div></div>';
   }).join(""):'<p class="note">Tu n\'as pas encore de produit en vente.</p>';
-  h+='<h2>Mon profil de vendeur</h2><form id="pf" novalidate>'+field("pn","Nom affiché","text",'maxlength="60" value="'+esc(pr.name||"")+'"')+field("pw","Numéro WhatsApp","tel",'inputmode="tel" maxlength="20" value="'+esc(pr.whatsapp||"")+'" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.")+field("pv","Nom d'utilisateur Nuvalk","text",'autocapitalize="none" maxlength="40" value="'+esc(pr.nuvalk||"")+'" placeholder="@toi"')+cityField("pc",pr.city)+payField(pr.payments)+'<div class="err" id="perr" role="alert"></div><button class="btn alt" type="submit">Enregistrer mon profil</button></form>';
+  h+='<h2>Mon profil de vendeur</h2><form id="pf" novalidate>'+field("pn","Nom affiché","text",'maxlength="60" value="'+esc(pr.name||"")+'"')+field("pw","Numéro WhatsApp (facultatif)","tel",'inputmode="tel" maxlength="20" value="'+esc(pr.whatsapp||"")+'" placeholder="+243 812 345 678"',"Avec l'indicatif du pays.")+field("pv","Nom d'utilisateur Nuvalk","text",'autocapitalize="none" maxlength="40" value="'+esc(pr.nuvalk||"")+'" placeholder="@toi"')+cityField("pc",pr.city)+payField(pr.payments)+'<div class="err" id="perr" role="alert"></div><button class="btn alt" type="submit">Enregistrer mon profil</button></form>';
   h+='<h2>Mes badges</h2>'+achHtml({products:list.length,followers:pr.followers||0,likes:list.reduce(function(a,x){return a+(x.likes||0);},0),verified:vOk(pr.verified,pr.verified_until)||pr.founder},true);
   h+='<h2>Défi de la semaine</h2><div id="chalbox"><p class="note">Chargement…</p></div>';
   h+='<h2>Notifications</h2><div id="pushbox"></div>';
@@ -1840,16 +1851,28 @@ async function showAccount(rid){
     }catch(ex){err.textContent=friendly(ex);if(url)API.drop([url]);if(vurl)API.dropVideos([vurl]);}
     lab.firstChild.nodeValue="＋ Ajouter une story";
   };
-  API.sellerStats().then(function(st){
-    var box=$("mystats");if(!box||rid!==routeId||!st)return;
-    var v=st.views_7d||0,o=st.orders_7d||0,l=st.likes_total||0;
-    var nd=sellerDiff(st),nb="";if(nd&&(nd.f||nd.l))nb='<div class="nb" role="status">🔔 Depuis ta dernière visite : '+[nd.f?'+'+nd.f+(nd.f>1?' abonnés':' abonné'):'',nd.l?'+'+nd.l+(nd.l>1?' cœurs':' cœur'):''].filter(Boolean).join(" · ")+'</div>';
-    sellerAck(st);
-    var t=nb+'<h2>Mes statistiques (7 jours)</h2><div class="tiles"><div class="tile"><b>'+v+'</b><span>Vues</span><small>de tes produits</small></div><div class="tile"><b>'+(st.followers||0)+'</b><span>Abonnés</span><small>te suivent</small></div><div class="tile"><b>'+l+'</b><span>Cœurs ♥</span><small>au total</small></div><div class="tile"><b>'+o+'</b><span>Clics Commander</span><small>acheteurs intéressés</small></div></div>';
-    t+='<p class="note">'+(v>0?'🔥 Bravo ! '+v+(v>1?' personnes ont':' personne a')+' regardé tes produits cette semaine.':'Partage ta boutique pour recevoir tes premières vues.')+'</p>';
-    if(st.items&&st.items.length)t+=st.items.slice(0,5).map(function(x){return '<a class="hd" style="display:block;text-decoration:none" href="#/p/'+encodeURIComponent(x.id)+'"><div class="t"><span>'+esc(x.title)+'</span><span>'+x.views+' vue'+(x.views>1?'s':'')+'</span></div><small>♥ '+x.likes+' · '+x.orders+' clic'+(x.orders>1?'s':'')+' Commander</small></a>';}).join("");
-    box.innerHTML=t;
-  }).catch(function(){});
+  var SDAYS=7;
+  function paintStats(){
+    API.sellerStatsV2(SDAYS).then(function(st){
+      var box=$("mystats");if(!box||rid!==routeId||!st)return;
+      var n=st.days||SDAYS,v=st.views||0,c=st.contacts||0,m=st.messages_in||0;
+      var nd=sellerDiff({followers:st.followers,likes_total:st.likes_total}),nb="";
+      if(nd&&(nd.f||nd.l))nb='<div class="nb" role="status">🔔 Depuis ta dernière visite : '+[nd.f?'+'+nd.f+(nd.f>1?' abonnés':' abonné'):'',nd.l?'+'+nd.l+(nd.l>1?' cœurs':' cœur'):''].filter(Boolean).join(" · ")+'</div>';
+      sellerAck({followers:st.followers,likes_total:st.likes_total});
+      var mx=Math.max(1,Math.max.apply(null,(st.daily||[]).map(function(x){return x.views;}).concat([1])));
+      var bars=(st.daily||[]).map(function(x){var hh=Math.max(x.views?8:2,Math.round(100*x.views/mx));return '<i title="'+esc(x.day)+' : '+x.views+' vue'+(x.views>1?'s':'')+(x.contacts?', '+x.contacts+' contact'+(x.contacts>1?'s':''):'')+'" style="height:'+hh+'%"'+(x.contacts?' class="ct"':'')+'></i>';}).join("");
+      var t=nb+'<h2>Mes chiffres</h2><div class="cchips" id="sdays"><button data-sd="7" class="'+(n===7?'on':'')+'">7 jours</button><button data-sd="30" class="'+(n===30?'on':'')+'">30 jours</button></div>'+
+        '<div class="tiles"><div class="tile"><b>'+v+'</b><span>Vues</span><small>de tes produits</small></div><div class="tile"><b>'+c+'</b><span>Contacts</span><small>acheteurs qui t\'ont écrit</small></div>'+
+        '<div class="tile"><b>'+(st.followers||0)+'</b><span>Abonnés</span><small>+'+(st.new_followers||0)+' sur '+n+' jours</small></div><div class="tile"><b>'+(st.likes_total||0)+'</b><span>Cœurs ♥</span><small>au total</small></div>'+
+        '<div class="tile"><b>'+(st.favorites_total||0)+'</b><span>Favoris 🔖</span><small>produits gardés par des clients</small></div><div class="tile"><b>'+(v>0?Math.round(100*c/v):0)+' %</b><span>Contacts / vues</span><small>plus c\'est haut, mieux c\'est</small></div></div>'+
+        '<div class="sbars" role="img" aria-label="Vues par jour sur '+n+' jours">'+bars+'</div><small class="note" style="display:block;text-align:center">Vues par jour (barre verte = jour avec contact)</small>';
+      t+='<p class="note">'+(v>0?'🔥 '+v+(v>1?' vues':' vue')+' sur '+n+' jours, dont '+c+(c>1?' contacts.':' contact.')+(c===0&&v>=10?' Beaucoup de vues sans contact : essaie une meilleure photo, un prix clair ou une vidéo.':''):'Partage ta boutique pour recevoir tes premières vues.')+'</p>';
+      if(st.items&&st.items.length)t+='<h2>Tes produits les plus vus</h2>'+st.items.slice(0,5).map(function(x){return '<a class="hd" style="display:block;text-decoration:none" href="#/p/'+encodeURIComponent(x.id)+'"><div class="t"><span>'+esc(x.title)+'</span><span>'+x.views+' vue'+(x.views>1?'s':'')+'</span></div><small>♥ '+x.likes+' · 🔖 '+(x.favs||0)+' · '+(x.contacts||0)+' contact'+((x.contacts||0)>1?'s':'')+'</small></a>';}).join("");
+      box.innerHTML=t;
+      var sd=$("sdays");if(sd)sd.onclick=function(e){var b=e.target.closest("[data-sd]");if(!b)return;SDAYS=+b.getAttribute("data-sd");paintStats();};
+    }).catch(function(){});
+  }
+  paintStats();
   $("shop").onclick=function(){shareShop(cur.id,(cur.profile&&cur.profile.name)||"");};
   $("pf").onsubmit=async function(e){
     e.preventDefault();
@@ -1857,7 +1880,6 @@ async function showAccount(rid){
     var name=$("pn").value.trim(),raw=$("pw").value.trim(),w=raw?waNum(raw):"",nvv=nvName($("pv").value);
     if(name.length<2){err.textContent="Écris le nom affiché (2 lettres minimum).";return;}
     if(raw&&!w){err.textContent="Numéro WhatsApp invalide. Écris-le avec l'indicatif, par exemple +243 812 345 678.";return;}
-    if(!w&&!nvv){err.textContent="Garde au moins un moyen de contact : WhatsApp ou Nuvalk.";return;}
     try{var np=await API.saveProfile({name:name,whatsapp:w,nuvalk:nvv,city:getCity("pc"),payments:getPay()});if(np)cur.profile=np;S.loaded=false;toast("Profil enregistré.");}
     catch(ex){err.textContent=friendly(ex);}
   };
@@ -2057,7 +2079,7 @@ function openMsgDialog(sid,pid){
   m.querySelector("#mmt").focus();
   m.querySelector("#mmgo").onclick=async function(){var b=this,er=m.querySelector("#mme");er.textContent="";var t=m.querySelector("#mmt").value.trim();
     if(!t){er.textContent="Écris ton message.";return;}b.disabled=true;
-    try{var cid=await API.sendMsg(sid,t,pid);close();location.hash="#/messages/"+encodeURIComponent(cid);}
+    try{var cid=await API.sendMsg(sid,t,pid);if(pid)track("order_msg",pid);close();location.hash="#/messages/"+encodeURIComponent(cid);}
     catch(ex){er.textContent=friendly(ex);b.disabled=false;}};
 }
 document.addEventListener("click",async function(e){
@@ -2221,7 +2243,7 @@ async function showAdmin(rid,keep){
   var st=d.stats||{},prof={},per={};
   d.profiles.forEach(function(x){prof[x.id]=x;});
   d.products.forEach(function(x){per[x.seller_id]=(per[x.seller_id]||0)+1;});
-  var ord=(st.orders_wa_7d||0)+(st.orders_nv_7d||0);
+  var ord=(st.orders_wa_7d||0)+(st.orders_nv_7d||0)+(st.orders_msg_7d||0);
   var h='<button class="back" id="back">← Retour</button><h1 tabindex="-1" id="ptitle">Espace propriétaire</h1>';
   if(!REMOTE)h+='<p class="note">Aperçu en mode démonstration : tu vois ce que contient ce téléphone. Une fois la vitrine connectée à Supabase, seul le propriétaire voit cette page, avec les chiffres de tout le monde.</p>';
   h+='<div class="tiles">'+
@@ -2230,7 +2252,7 @@ async function showAdmin(rid,keep){
     '<div class="tile"><b>'+(st.sellers_total||0)+'</b><span>Vendeurs inscrits</span><small>+'+(st.sellers_7d||0)+' cette semaine</small></div>'+
     '<div class="tile"><b>'+(st.products_active||0)+'</b><span>Produits en vente</span><small>'+(st.products_sold||0)+' marqués vendus</small></div>'+
     '<div class="tile"><b>'+(st.views_7d||0)+'</b><span>Fiches ouvertes</span><small>7 derniers jours</small></div>'+
-    '<div class="tile"><b>'+ord+'</b><span>Commandes lancées</span><small>'+(st.orders_wa_7d||0)+' WhatsApp · '+(st.orders_nv_7d||0)+' Nuvalk</small></div></div>';
+    '<div class="tile"><b>'+ord+'</b><span>Contacts lancés</span><small>'+(st.orders_msg_7d||0)+' messages · '+(st.orders_wa_7d||0)+' WhatsApp · '+(st.orders_nv_7d||0)+' Nuvalk</small></div></div>';
   h+='<h2>7 derniers jours</h2>'+chartSvg(st.daily&&st.daily.length?st.daily:[]);
   h+='<p class="note">Un visiteur = un téléphone ou navigateur, compté une fois par jour. Une commande lancée = un clic sur « Commander » : la vente, le paiement et la livraison se font sur WhatsApp ou Nuvalk, donc tu vois l\'intérêt des acheteurs, pas les ventes réelles. Les acheteurs n\'ont pas de compte : seuls les vendeurs sont des inscrits.</p>';
   NADM=(d.boosts||[]).filter(function(b){return b.status==="open";}).length+(d.reports||[]).filter(function(r){return r.status!=="done";}).length;paintNotifs();
